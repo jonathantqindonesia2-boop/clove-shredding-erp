@@ -16,6 +16,12 @@ import {
 } from 'lucide-react';
 import { Machine, Order } from '../lib/types';
 import { evaluateOrderDelay } from '../lib/calculations';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface OrdersModuleProps {
   orders: Order[];
@@ -34,6 +40,7 @@ export default function OrdersModule({
 }: OrdersModuleProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch =
@@ -44,11 +51,39 @@ export default function OrdersModule({
     const matchesStatus =
       statusFilter === 'Semua' ? true : order.status === statusFilter;
 
-    return matchesSearch && matchesStatus;
+    const matchesPeriod = matchesPeriodFilter(order.orderDate, periodFilter);
+
+    return matchesSearch && matchesStatus && matchesPeriod;
   });
+
+  const handleExportOrdersCsv = () => {
+    downloadCsv(
+      `order-rajang-cengkeh-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['No. Order', 'Klien', 'Tanggal Order', 'Deadline', 'Ukuran Rajang', 'Qty (Kg)', 'Progress (Kg)', 'Status'],
+      filteredOrders.map((o) => [
+        o.orderNumber,
+        o.clientName,
+        o.orderDate,
+        o.deadline,
+        o.cutSize,
+        o.quantityKg,
+        o.processedKg,
+        o.status,
+      ])
+    );
+  };
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={orders.length}
+        filteredCount={filteredOrders.length}
+        label="Periode Tanggal Order"
+        onExportCsv={handleExportOrdersCsv}
+        exportLabel="Tarik Data Order (CSV)"
+      />
       {/* Top Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

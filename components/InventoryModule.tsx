@@ -12,6 +12,12 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { InventoryCategory, InventoryItem, StockMutation } from '../lib/types';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface InventoryModuleProps {
   inventory: InventoryItem[];
@@ -27,6 +33,7 @@ export default function InventoryModule({
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const filteredItems = inventory.filter((item) => {
     const matchesCategory =
@@ -43,8 +50,17 @@ export default function InventoryModule({
       m.itemName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       m.refDocument.toLowerCase().includes(searchTerm.toLowerCase()) ||
       m.partner.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesType && matchesSearch;
+    const matchesPeriod = matchesPeriodFilter(m.date, periodFilter);
+    return matchesType && matchesSearch && matchesPeriod;
   });
+
+  const handleExportMutationsCsv = () => {
+    downloadCsv(
+      `mutasi-gudang-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Tanggal', 'Tipe', 'Item', 'Jumlah (Kg)', 'Dokumen Ref', 'Partner'],
+      filteredMutations.map((m) => [m.date, m.type, m.itemName, m.quantityKg, m.refDocument, m.partner])
+    );
+  };
 
   const getCategoryLabel = (cat: InventoryCategory) => {
     switch (cat) {
@@ -61,6 +77,15 @@ export default function InventoryModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={mutations.length}
+        filteredCount={filteredMutations.length}
+        label="Periode Mutasi Gudang"
+        onExportCsv={handleExportMutationsCsv}
+        exportLabel="Tarik Data Mutasi (CSV)"
+      />
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>

@@ -33,6 +33,11 @@ import {
 import { AppUser, AuditActionType, AuditLogEntry, SYSTEM_MODULES, UserRole, UserStatus } from '../lib/auth-types';
 import { ROLE_DEFAULT_MODULES } from '../lib/auth-data';
 import { TabKey } from './TabNavigation';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface UserAccessModuleProps {
   currentUser: AppUser;
@@ -60,6 +65,7 @@ export default function UserAccessModule({
   const [searchAudit, setSearchAudit] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   // Modal States
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false);
@@ -234,7 +240,8 @@ export default function UserAccessModule({
       log.details.toLowerCase().includes(searchAudit.toLowerCase()) ||
       log.ipAddress.includes(searchAudit);
     const matchAction = actionFilter === 'ALL' || log.action === actionFilter;
-    return matchSearch && matchAction;
+    const matchPeriod = matchesPeriodFilter(log.timestamp, periodFilter);
+    return matchSearch && matchAction && matchPeriod;
   });
 
   // Export Audit Log CSV
@@ -614,6 +621,16 @@ export default function UserAccessModule({
 
       {/* SUB-TAB 2: AUDIT LOG LOG IN & LOG OUT */}
       {activeSubTab === 'audit' && (
+        <div className="space-y-4">
+          <PeriodFilterBar
+            value={periodFilter}
+            onChange={setPeriodFilter}
+            totalCount={auditLogs.length}
+            filteredCount={filteredLogs.length}
+            label="Periode Audit Log In / Out"
+            onExportCsv={handleExportAuditCSV}
+            exportLabel="Tarik Audit Log (CSV)"
+          />
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div>
@@ -704,6 +721,7 @@ export default function UserAccessModule({
           <div className="text-xs text-slate-400 text-right">
             Menampilkan {filteredLogs.length} dari total {auditLogs.length} rekaman audit keamanan
           </div>
+        </div>
         </div>
       )}
 

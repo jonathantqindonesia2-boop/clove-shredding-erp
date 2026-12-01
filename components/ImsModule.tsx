@@ -78,6 +78,11 @@ import {
   INITIAL_STAKEHOLDERS,
   INITIAL_TRAININGS,
 } from '../lib/ims-data';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface ImsModuleProps {
   onNotify?: (message: string) => void;
@@ -107,6 +112,7 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
   const [capaFilter, setCapaFilter] = useState<string>('ALL');
   const [riskCategoryFilter, setRiskCategoryFilter] = useState<string>('ALL');
   const [docCategoryFilter, setDocCategoryFilter] = useState<string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   // Helper Risk Level
   const calcLevel = (score: number): RiskLevel =>
@@ -987,6 +993,12 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
         </div>
       </div>
 
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        label="Periode Data Mutu (CAPA, Audit, Feedback & Dokumen)"
+      />
+
       {/* Navigation Sub-Tabs */}
       <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-xs flex overflow-x-auto gap-1 text-xs">
         <button
@@ -1436,7 +1448,11 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
             {/* CAPA Cards */}
             <div className="space-y-3">
               {capas
-                .filter((c) => capaFilter === 'ALL' || c.status === capaFilter)
+                .filter(
+                  (c) =>
+                    (capaFilter === 'ALL' || c.status === capaFilter) &&
+                    matchesPeriodFilter(c.targetDate, periodFilter)
+                )
                 .map((c) => (
                   <div
                     key={c.id}
@@ -1560,7 +1576,9 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {feedbacks.map((f) => (
+              {feedbacks
+                .filter((f) => matchesPeriodFilter(f.date, periodFilter))
+                .map((f) => (
                 <div key={f.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900 text-xs">{f.clientName}</span>
@@ -1625,7 +1643,9 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
             </div>
 
             <div className="space-y-3">
-              {audits.map((a) => (
+              {audits
+                .filter((a) => matchesPeriodFilter(a.auditDate, periodFilter))
+                .map((a) => (
                 <div key={a.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -1739,7 +1759,11 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-sans">
                   {docs
-                    .filter((d) => docCategoryFilter === 'ALL' || d.category === docCategoryFilter)
+                    .filter(
+                      (d) =>
+                        (docCategoryFilter === 'ALL' || d.category === docCategoryFilter) &&
+                        matchesPeriodFilter(d.effectiveDate, periodFilter)
+                    )
                     .map((d) => (
                       <tr key={d.id} className="hover:bg-slate-50/60 transition">
                         <td className="p-3">

@@ -20,6 +20,12 @@ import {
 } from 'lucide-react';
 import { InventoryItem, Order } from '../lib/types';
 import { PurchaseOrder, PurchaseStatus } from '../lib/financial-types';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface ProcurementModuleProps {
   purchaseOrders: PurchaseOrder[];
@@ -40,6 +46,7 @@ export default function ProcurementModule({
 }: ProcurementModuleProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Semua');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   // MRP Calculation: Raw Material Requirement vs Available Stock
   const totalCustomerOrderKg = customerOrders.reduce((sum, o) => sum + o.quantityKg, 0);
@@ -63,8 +70,26 @@ export default function ProcurementModule({
       po.supplierName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (po.customerName && po.customerName.toLowerCase().includes(searchTerm.toLowerCase())) ||
       po.commodityType.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesStatus && matchesSearch;
+    const matchesPeriod = matchesPeriodFilter(po.orderDate, periodFilter);
+    return matchesStatus && matchesSearch && matchesPeriod;
   });
+
+  const handleExportPOCsv = () => {
+    downloadCsv(
+      `po-bahan-baku-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['No. PO', 'Supplier', 'Komoditas', 'Tanggal Order', 'Est. Tiba', 'Qty (Kg)', 'Total Nilai (Rp)', 'Status'],
+      filteredPOs.map((po) => [
+        po.poNumber,
+        po.supplierName,
+        po.commodityType,
+        po.orderDate,
+        po.estimatedArrival,
+        po.quantityKg,
+        po.totalAmount,
+        po.status,
+      ])
+    );
+  };
 
   const getStatusBadge = (status: PurchaseStatus) => {
     switch (status) {
@@ -85,6 +110,15 @@ export default function ProcurementModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={purchaseOrders.length}
+        filteredCount={filteredPOs.length}
+        label="Periode PO Bahan Baku"
+        onExportCsv={handleExportPOCsv}
+        exportLabel="Tarik Data PO (CSV)"
+      />
       {/* MRP Demand Planning Card */}
       <div className="bg-gradient-to-r from-emerald-900 via-teal-950 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-emerald-800/60">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

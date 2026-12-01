@@ -13,6 +13,12 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { BatchQC, QCStatus } from '../lib/types';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface ProductionQCModuleProps {
   batches: BatchQC[];
@@ -25,6 +31,7 @@ export default function ProductionQCModule({
 }: ProductionQCModuleProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const filteredBatches = batches.filter((b) => {
     const matchesSearch =
@@ -36,8 +43,29 @@ export default function ProductionQCModule({
     const matchesStatus =
       statusFilter === 'Semua' ? true : b.qcStatus === statusFilter;
 
-    return matchesSearch && matchesStatus;
+    const matchesPeriod = matchesPeriodFilter(b.date, periodFilter);
+
+    return matchesSearch && matchesStatus && matchesPeriod;
   });
+
+  const handleExportBatchesCsv = () => {
+    downloadCsv(
+      `produksi-qc-batch-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Batch ID', 'Tanggal', 'Order ID', 'Mesin', 'Operator', 'Input (Kg)', 'Rendemen Prima (%)', 'Debu (%)', 'Kadar Air (%)', 'Status QC'],
+      filteredBatches.map((b) => [
+        b.id,
+        b.date,
+        b.orderId,
+        b.machineId,
+        b.operator,
+        b.rawInputKg,
+        b.rendemenPercent,
+        b.dustPercent,
+        b.moisturePercent,
+        b.qcStatus,
+      ])
+    );
+  };
 
   const getStatusBadge = (status: QCStatus) => {
     switch (status) {
@@ -56,6 +84,15 @@ export default function ProductionQCModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={batches.length}
+        filteredCount={filteredBatches.length}
+        label="Periode Produksi & QC"
+        onExportCsv={handleExportBatchesCsv}
+        exportLabel="Tarik Data Batch QC (CSV)"
+      />
       {/* Quality Standards Guidance Card */}
       <div className="bg-gradient-to-r from-emerald-900 to-teal-900 text-white rounded-2xl p-6 shadow-md">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

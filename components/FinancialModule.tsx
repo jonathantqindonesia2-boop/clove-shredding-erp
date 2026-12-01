@@ -28,6 +28,12 @@ import { HRIS_WORKERS } from '../lib/hris-integration';
 import { SparePart, SparePartStockMutation } from '../lib/sparepart-types';
 import { generateCorporateHealthCheck } from '../lib/corporate-healthcheck';
 import CorporateHealthCheckView from './CorporateHealthCheckView';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface FinancialModuleProps {
   orders: Order[];
@@ -61,31 +67,58 @@ export default function FinancialModule({
   const [activeSubTab, setActiveSubTab] = useState<'pnl' | 'balance' | 'costing' | 'hris' | 'journal' | 'healthcheck'>('pnl');
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
+
+  // Filter financial source data by selected period
+  const periodOrders = orders.filter((o) => matchesPeriodFilter(o.orderDate, periodFilter));
+  const periodBatches = batches.filter((b) => matchesPeriodFilter(b.date, periodFilter));
+  const periodShipments = shipments.filter((s) => matchesPeriodFilter(s.departureDate, periodFilter));
+  const periodPurchaseOrders = purchaseOrders.filter((po) => matchesPeriodFilter(po.orderDate, periodFilter));
+  const periodSparePartMutations = sparePartMutations.filter((m) => matchesPeriodFilter(m.date, periodFilter));
 
   // Compute live statements using dynamic pricing, purchase orders & spareparts
   const { pnl, balanceSheet, journalEntries, unitCostPerKg, averageSellingPricePerKg } =
     generateFinancialStatements(
-      orders,
-      batches,
+      periodOrders,
+      periodBatches,
       inventory,
-      shipments,
+      periodShipments,
       hrisPayroll,
       pricing,
-      purchaseOrders,
+      periodPurchaseOrders,
       spareParts,
-      sparePartMutations
+      periodSparePartMutations
     );
 
   // Generate deterministic corporate health check & board diagnostic report
   const healthCheck = generateCorporateHealthCheck(
     pnl,
     balanceSheet,
-    orders,
-    batches,
+    periodOrders,
+    periodBatches,
     machines,
     spareParts,
-    sparePartMutations
+    periodSparePartMutations
   );
+
+  const handleExportJournalCsv = () => {
+    downloadCsv(
+      `jurnal-keuangan-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Tanggal', 'No. Referensi', 'Modul Sumber', 'Deskripsi', 'Kode Akun', 'Nama Akun', 'Debit (Rp)', 'Kredit (Rp)'],
+      journalEntries.flatMap((j) =>
+        j.items.map((item) => [
+          j.date,
+          j.referenceNumber,
+          j.sourceModule,
+          j.description,
+          item.accountCode,
+          item.accountName,
+          item.debit,
+          item.credit,
+        ])
+      )
+    );
+  };
 
   const formatIDR = (num: number) => {
     return 'Rp ' + Math.round(num).toLocaleString('id-ID');
@@ -134,6 +167,15 @@ export default function FinancialModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={orders.length + purchaseOrders.length + sparePartMutations.length}
+        filteredCount={periodOrders.length + periodPurchaseOrders.length + periodSparePartMutations.length}
+        label="Periode Laporan Keuangan & Jurnal"
+        onExportCsv={handleExportJournalCsv}
+        exportLabel="Tarik Jurnal (CSV)"
+      />
       {/* Top Banner with HRIS Sync Integration Status & Dynamic Price Configuration */}
       <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-emerald-900/40">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

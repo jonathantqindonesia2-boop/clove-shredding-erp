@@ -32,6 +32,12 @@ import {
   SparePartRequisition,
   SparePartStockMutation,
 } from '../lib/sparepart-types';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface SparepartModuleProps {
   spareParts: SparePart[];
@@ -62,6 +68,7 @@ export default function SparepartModule({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedMachineFilter, setSelectedMachineFilter] = useState<string>('ALL');
   const [mutationTypeFilter, setMutationTypeFilter] = useState<string>('ALL');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const formatIDR = (num: number) => 'Rp ' + Math.round(num).toLocaleString('id-ID');
 
@@ -109,7 +116,8 @@ export default function SparepartModule({
       h.technician.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesMachine =
       selectedMachineFilter === 'ALL' ? true : h.machineCode === selectedMachineFilter;
-    return matchesSearch && matchesMachine;
+    const matchesPeriod = matchesPeriodFilter(h.date, periodFilter);
+    return matchesSearch && matchesMachine && matchesPeriod;
   });
 
   const filteredRequisitions = requisitions.filter((r) => {
@@ -120,7 +128,8 @@ export default function SparepartModule({
       r.machineCode.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesMachine =
       selectedMachineFilter === 'ALL' ? true : r.machineCode === selectedMachineFilter;
-    return matchesSearch && matchesMachine;
+    const matchesPeriod = matchesPeriodFilter(r.requestDate, periodFilter);
+    return matchesSearch && matchesMachine && matchesPeriod;
   });
 
   const filteredMutations = mutations.filter((m) => {
@@ -137,8 +146,26 @@ export default function SparepartModule({
       selectedMachineFilter === 'ALL'
         ? true
         : m.targetMachineCode === selectedMachineFilter || !m.targetMachineCode;
-    return matchesSearch && matchesType && matchesMachine;
+    const matchesPeriod = matchesPeriodFilter(m.date, periodFilter);
+    return matchesSearch && matchesType && matchesMachine && matchesPeriod;
   });
+
+  const handleExportSparepartCsv = () => {
+    downloadCsv(
+      `mutasi-sparepart-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['No. Mutasi', 'Tanggal', 'Tipe', 'Kode Part', 'Nama Part', 'Mesin', 'Qty', 'Total Nilai (Rp)'],
+      filteredMutations.map((m) => [
+        m.mutationNumber,
+        m.date,
+        m.type,
+        m.partCode,
+        m.partName,
+        m.targetMachineCode || '-',
+        m.quantity,
+        m.totalAmount,
+      ])
+    );
+  };
 
   const getCategoryBadge = (cat: SparePartCategory) => {
     switch (cat) {
@@ -159,6 +186,15 @@ export default function SparepartModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={mutations.length}
+        filteredCount={filteredMutations.length}
+        label="Periode Mutasi, Permintaan & Perawatan Part"
+        onExportCsv={handleExportSparepartCsv}
+        exportLabel="Tarik Mutasi Part (CSV)"
+      />
       {/* Top Banner with Alert Callouts */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl p-6 shadow-md border border-slate-700">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

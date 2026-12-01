@@ -14,6 +14,12 @@ import {
   User,
 } from 'lucide-react';
 import { Shipment, ShipmentStatus } from '../lib/types';
+import PeriodFilterBar, {
+  DEFAULT_PERIOD_FILTER,
+  PeriodFilterState,
+  downloadCsv,
+  matchesPeriodFilter,
+} from './PeriodFilterBar';
 
 interface ShipmentModuleProps {
   shipments: Shipment[];
@@ -28,6 +34,7 @@ export default function ShipmentModule({
 }: ShipmentModuleProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('Semua');
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const filteredShipments = shipments.filter((s) => {
     const matchesStatus =
@@ -37,8 +44,25 @@ export default function ShipmentModule({
       s.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.destinationCity.toLowerCase().includes(searchTerm.toLowerCase()) ||
       s.driverName.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesStatus && matchesSearch;
+    const matchesPeriod = matchesPeriodFilter(s.departureDate, periodFilter);
+    return matchesStatus && matchesSearch && matchesPeriod;
   });
+
+  const handleExportShipmentsCsv = () => {
+    downloadCsv(
+      `pengiriman-surat-jalan-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['No. Surat Jalan', 'Klien', 'Tujuan', 'Tanggal Berangkat', 'Supir', 'Qty (Kg)', 'Status'],
+      filteredShipments.map((s) => [
+        s.doNumber,
+        s.clientName,
+        s.destinationCity,
+        s.departureDate,
+        s.driverName,
+        s.quantityKg,
+        s.status,
+      ])
+    );
+  };
 
   const getStatusBadge = (status: ShipmentStatus) => {
     switch (status) {
@@ -55,6 +79,15 @@ export default function ShipmentModule({
 
   return (
     <div className="space-y-6">
+      <PeriodFilterBar
+        value={periodFilter}
+        onChange={setPeriodFilter}
+        totalCount={shipments.length}
+        filteredCount={filteredShipments.length}
+        label="Periode Tanggal Kirim"
+        onExportCsv={handleExportShipmentsCsv}
+        exportLabel="Tarik Data Pengiriman (CSV)"
+      />
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
