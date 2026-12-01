@@ -36,6 +36,7 @@ import {
   Star,
   Trash2,
   TrendingUp,
+  Upload,
   UserCheck,
   Users,
   Wrench,
@@ -190,6 +191,11 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
   const [docPreparedBy, setDocPreparedBy] = useState('');
   const [docApprovedBy, setDocApprovedBy] = useState('');
   const [docClauseRef, setDocClauseRef] = useState('');
+  const [docFileName, setDocFileName] = useState('');
+  const [docFileType, setDocFileType] = useState('');
+  const [docFileSize, setDocFileSize] = useState<number | undefined>(undefined);
+  const [docDownloadUrl, setDocDownloadUrl] = useState('');
+  const [previewDoc, setPreviewDoc] = useState<ControlledDocument | null>(null);
 
   // ==========================================
   // MODAL & FORM STATES: SKILL MATRIX
@@ -600,6 +606,10 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
     setDocPreparedBy('Tim QA/QC');
     setDocApprovedBy('Direktur Operasional');
     setDocClauseRef('Klausul 7.5');
+    setDocFileName('');
+    setDocFileType('');
+    setDocFileSize(undefined);
+    setDocDownloadUrl('');
     setIsDocModalOpen(true);
   };
 
@@ -615,7 +625,67 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
     setDocPreparedBy(d.preparedBy);
     setDocApprovedBy(d.approvedBy);
     setDocClauseRef(d.clauseRef);
+    setDocFileName(d.fileName || '');
+    setDocFileType(d.fileType || '');
+    setDocFileSize(d.fileSize);
+    setDocDownloadUrl(d.downloadUrl || '');
     setIsDocModalOpen(true);
+  };
+
+  const handleDocFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop()?.toLowerCase();
+    if (!ext || !['pdf', 'doc', 'docx'].includes(ext)) {
+      alert('Format file tidak didukung. Mohon pilih file PDF (.pdf) atau Word (.doc / .docx).');
+      return;
+    }
+    const blobUrl = URL.createObjectURL(file);
+    setDocFileName(file.name);
+    setDocFileType(file.type || (ext === 'pdf' ? 'application/pdf' : 'application/msword'));
+    setDocFileSize(file.size);
+    setDocDownloadUrl(blobUrl);
+  };
+
+  const handleDownloadDoc = (d: ControlledDocument) => {
+    if (d.downloadUrl) {
+      const a = document.createElement('a');
+      a.href = d.downloadUrl;
+      a.download = d.fileName || `${d.docNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (onNotify) onNotify(`Mengunduh dokumen ${d.fileName || d.docNumber}...`);
+      return;
+    }
+
+    const summaryText = [
+      `DOKUMEN TERKENDALI - ${companyName}`,
+      `==================================================`,
+      `No. Dokumen    : ${d.docNumber}`,
+      `Judul          : ${d.title}`,
+      `Kategori       : ${d.category}`,
+      `Versi          : ${d.version}`,
+      `Status         : ${d.status}`,
+      `Referensi      : ${d.clauseRef}`,
+      `Tanggal Berlaku: ${d.effectiveDate}`,
+      `Tanggal Review : ${d.reviewDate}`,
+      `Disusun Oleh   : ${d.preparedBy}`,
+      `Disetujui Oleh : ${d.approvedBy}`,
+      `==================================================`,
+      `Catatan: Unggah file PDF/Word asli melalui tombol Edit untuk melampirkan dokumen penuh.`,
+    ].join('\n');
+
+    const blob = new Blob([summaryText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${d.docNumber}_${d.version}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (onNotify) onNotify(`Ringkasan dokumen ${d.docNumber} diunduh.`);
   };
 
   const handleSaveDoc = (e: React.FormEvent) => {
@@ -634,6 +704,10 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
         preparedBy: docPreparedBy.trim(),
         approvedBy: docApprovedBy.trim(),
         clauseRef: docClauseRef.trim(),
+        fileName: docFileName || undefined,
+        fileType: docFileType || undefined,
+        fileSize: docFileSize,
+        downloadUrl: docDownloadUrl || undefined,
       };
       setDocs((prev) => prev.map((d) => (d.id === editingDoc.id ? updated : d)));
       if (onNotify) onNotify(`Dokumen ${updated.docNumber} diperbarui.`);
@@ -650,6 +724,10 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
         preparedBy: docPreparedBy.trim() || 'Tim QA/QC',
         approvedBy: docApprovedBy.trim() || 'Direktur Utama',
         clauseRef: docClauseRef.trim() || 'Klausul 7.5',
+        fileName: docFileName || undefined,
+        fileType: docFileType || undefined,
+        fileSize: docFileSize,
+        downloadUrl: docDownloadUrl || undefined,
       };
       setDocs((prev) => [newDoc, ...prev]);
       if (onNotify) onNotify(`Dokumen terkendali ${newDoc.docNumber} ditambahkan.`);
@@ -1665,8 +1743,28 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
                     .map((d) => (
                       <tr key={d.id} className="hover:bg-slate-50/60 transition">
                         <td className="p-3">
-                          <span className="font-mono font-bold text-blue-700 block">{d.docNumber}</span>
-                          <span className="font-semibold text-slate-900 block mt-0.5">{d.title}</span>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(d)}
+                            className="text-left group focus:outline-none"
+                          >
+                            <span className="font-mono font-bold text-blue-700 block group-hover:underline">
+                              {d.docNumber}
+                            </span>
+                            <span className="font-semibold text-slate-900 block mt-0.5 group-hover:text-blue-700 transition">
+                              {d.title}
+                            </span>
+                            {d.fileName ? (
+                              <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+                                <FileText className="h-3 w-3" />
+                                {d.fileName}
+                              </span>
+                            ) : (
+                              <span className="inline-block mt-1 text-[10px] text-slate-400">
+                                Klik untuk lihat / unduh ringkasan
+                              </span>
+                            )}
+                          </button>
                         </td>
                         <td className="p-3 text-slate-600 font-medium">{d.category}</td>
                         <td className="p-3 text-center font-mono font-bold text-slate-800">{d.version}</td>
@@ -1688,6 +1786,20 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
                         <td className="p-3 text-slate-700 font-medium">{d.approvedBy}</td>
                         <td className="p-3 text-center">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => setPreviewDoc(d)}
+                              title="Lihat Dokumen"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDownloadDoc(d)}
+                              title="Unduh Dokumen"
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => openEditDocModal(d)}
                               title="Edit Dokumen"
@@ -2632,6 +2744,41 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
                   />
                 </div>
               </div>
+
+              {/* Upload File PDF / Word */}
+              <div className="p-3.5 rounded-2xl border border-dashed border-blue-300 bg-blue-50/40 space-y-2">
+                <label className="font-semibold text-slate-700 flex items-center gap-1.5">
+                  <Upload className="h-4 w-4 text-blue-600" />
+                  <span>Unggah File Dokumen (PDF / Word .doc, .docx)</span>
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={handleDocFileChange}
+                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer"
+                />
+                {docFileName && (
+                  <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-blue-200 text-[11px]">
+                    <span className="font-semibold text-blue-800 truncate">
+                      File terlampir: {docFileName}{' '}
+                      {docFileSize ? `(${(docFileSize / 1024).toFixed(1)} KB)` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDocFileName('');
+                        setDocFileType('');
+                        setDocFileSize(undefined);
+                        setDocDownloadUrl('');
+                      }}
+                      className="text-rose-600 font-bold hover:underline ml-2 shrink-0"
+                    >
+                      Hapus File
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
                   type="button"
@@ -2929,6 +3076,110 @@ export default function ImsModule({ onNotify }: ImsModuleProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL PREVIEW & UNDUH DOKUMEN EDMS */}
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 my-6 space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-100 text-blue-700 shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-xs text-blue-700">{previewDoc.docNumber}</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                      {previewDoc.category} &middot; {previewDoc.version}
+                    </span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      {previewDoc.status}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900 mt-1">{previewDoc.title}</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Berlaku: {previewDoc.effectiveDate} &middot; Disusun: {previewDoc.preparedBy} &middot; Disetujui:{' '}
+                    {previewDoc.approvedBy} ({previewDoc.clauseRef})
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setPreviewDoc(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {previewDoc.downloadUrl &&
+            (previewDoc.fileType?.includes('pdf') || previewDoc.fileName?.toLowerCase().endsWith('.pdf')) ? (
+              <div className="space-y-2">
+                <iframe
+                  src={previewDoc.downloadUrl}
+                  title={previewDoc.title}
+                  className="w-full h-[60vh] rounded-2xl border border-slate-200 bg-slate-100"
+                />
+              </div>
+            ) : previewDoc.downloadUrl ? (
+              <div className="p-6 rounded-2xl border border-blue-200 bg-blue-50/50 text-center space-y-3">
+                <FileText className="h-10 w-10 text-blue-600 mx-auto" />
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    Dokumen Word Terlampir: {previewDoc.fileName}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1">
+                    {previewDoc.fileSize ? `Ukuran file: ${(previewDoc.fileSize / 1024).toFixed(1)} KB. ` : ''}
+                    File format Microsoft Word (.doc/.docx) siap diunduh untuk dibuka secara penuh.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-center space-y-3">
+                <FileText className="h-10 w-10 text-slate-400 mx-auto" />
+                <div>
+                  <p className="text-sm font-bold text-slate-800">Belum Ada File PDF / Word Terlampir</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Anda dapat mengunggah file PDF atau Word untuk dokumen ini melalui tombol Edit Dokumen, atau unduh
+                    ringkasan metadata dokumen terkendali.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = previewDoc;
+                  setPreviewDoc(null);
+                  openEditDocModal(target);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>{previewDoc.downloadUrl ? 'Ganti File PDF/Word' : 'Upload File PDF/Word'}</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-100"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadDoc(previewDoc)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-500 text-white shadow-md transition active:scale-95"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{previewDoc.downloadUrl ? 'Unduh Dokumen' : 'Unduh Ringkasan (.txt)'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

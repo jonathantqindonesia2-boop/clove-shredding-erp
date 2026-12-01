@@ -612,7 +612,7 @@ export default function HomePage() {
   const isCurrentTabPermitted = currentUser.allowedModules.includes(activeTab);
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-transparent relative">
       {/* Top Header */}
       <Navbar
         totalCapacity={totalCapacity}
@@ -837,9 +837,9 @@ export default function HomePage() {
       />
 
       {/* Footer */}
-      <footer className="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+      <footer className="bg-white/85 backdrop-blur-md border-t border-slate-200/80 py-4 text-center text-xs text-slate-500 relative z-10">
         <p>
-          CloveERP &middot; Sistem Terpadu Perajangan Cengkeh, Pengadaan Bahan Baku (MRP), HRIS Payroll &amp; Keuangan &middot; Siap Deploy di Vercel
+          CloveERP &middot; Sistem Terpadu Perajangan Cengkeh, Pengadaan Bahan Baku (MRP), HRIS Payroll &amp; Keuangan
         </p>
       </footer>
     </div>

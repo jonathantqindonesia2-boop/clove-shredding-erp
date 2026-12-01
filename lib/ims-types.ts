@@ -138,6 +138,9 @@ export interface ControlledDocument {
   preparedBy: string;
   approvedBy: string;
   downloadUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  fileSize?: number;
   clauseRef: string;
 }
 
