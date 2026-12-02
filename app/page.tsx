@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Navbar from '../components/Navbar';
-import TabNavigation, { TabKey } from '../components/TabNavigation';
+import { TabKey } from '../components/TabNavigation';
+import SidebarNavigation, { getModuleMeta } from '../components/SidebarNavigation';
 import DashboardOverview from '../components/DashboardOverview';
 import OrdersModule from '../components/OrdersModule';
 import ProductionQCModule from '../components/ProductionQCModule';
@@ -18,7 +19,7 @@ import Modals from '../components/Modals';
 import UserAccessModule from '../components/UserAccessModule';
 import LoginModal from '../components/LoginModal';
 import ImsModule from '../components/ImsModule';
-import { ShieldAlert } from 'lucide-react';
+import { ChevronRight, Menu, PanelLeftOpen, ShieldAlert } from 'lucide-react';
 import { AppUser, AuditLogEntry, UserStatus } from '../lib/auth-types';
 import { INITIAL_USERS, INITIAL_AUDIT_LOGS } from '../lib/auth-data';
 
@@ -56,6 +57,8 @@ import { evaluateOrderDelay } from '../lib/calculations';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [isSidebarDesktopOpen, setIsSidebarDesktopOpen] = useState(true);
+  const [isSidebarMobileOpen, setIsSidebarMobileOpen] = useState(false);
 
   // Application State
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
@@ -610,28 +613,18 @@ export default function HomePage() {
   };
 
   const isCurrentTabPermitted = currentUser.allowedModules.includes(activeTab);
+  const activeMeta = getModuleMeta(activeTab);
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent relative">
-      {/* Top Header */}
-      <Navbar
-        totalCapacity={totalCapacity}
-        activeOrdersCount={activeOrders.length}
-        currentUser={currentUser}
-        onOpenModal={(modal) => {
-          setSelectedOrderForBatch(null);
-          setActiveModal(modal);
-        }}
-        onOpenPricingModal={() => setIsPricingModalOpen(true)}
-        onResetData={handleResetData}
-        onOpenLoginModal={() => setIsLoginModalOpen(true)}
-        onLogout={handleLogout}
-      />
-
-      {/* Tabs Navigation */}
-      <TabNavigation
+    <div className="min-h-screen flex bg-transparent relative">
+      {/* Left Interactive Sidebar Navigation */}
+      <SidebarNavigation
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        isOpenDesktop={isSidebarDesktopOpen}
+        isOpenMobile={isSidebarMobileOpen}
+        onCloseMobile={() => setIsSidebarMobileOpen(false)}
+        onToggleDesktop={() => setIsSidebarDesktopOpen((prev) => !prev)}
         orderCount={orders.length}
         delayCount={delayedOrders.length}
         batchCount={batches.length}
@@ -641,8 +634,74 @@ export default function HomePage() {
         allowedModules={currentUser.allowedModules}
       />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      {/* Right Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Header */}
+        <Navbar
+          totalCapacity={totalCapacity}
+          activeOrdersCount={activeOrders.length}
+          currentUser={currentUser}
+          onOpenModal={(modal) => {
+            setSelectedOrderForBatch(null);
+            setActiveModal(modal);
+          }}
+          onOpenPricingModal={() => setIsPricingModalOpen(true)}
+          onResetData={handleResetData}
+          onOpenLoginModal={() => setIsLoginModalOpen(true)}
+          onLogout={handleLogout}
+        />
+
+        {/* Breadcrumb & Sidebar Toggle Bar */}
+        <div className="bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2.5 text-xs">
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setIsSidebarMobileOpen(true)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-900 text-white font-semibold hover:bg-emerald-800 transition"
+              aria-label="Buka Menu Sidebar"
+            >
+              <Menu className="h-4 w-4" />
+              <span>Menu</span>
+            </button>
+
+            {/* Desktop Re-open Sidebar Button when collapsed */}
+            {!isSidebarDesktopOpen && (
+              <button
+                onClick={() => setIsSidebarDesktopOpen(true)}
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 font-semibold transition shadow-2xs"
+                title="Tampilkan Sidebar"
+              >
+                <PanelLeftOpen className="h-4 w-4 text-emerald-700" />
+                <span>Menu</span>
+              </button>
+            )}
+
+            {/* Breadcrumb Trail */}
+            <nav className="flex items-center gap-1.5 text-slate-500">
+              <button
+                onClick={() => setActiveTab('dashboard')}
+                className="hover:text-emerald-700 font-medium transition"
+              >
+                Beranda
+              </button>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+              <span className="text-emerald-700 font-semibold">{activeMeta.group}</span>
+              {activeTab !== 'dashboard' && (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="text-slate-900 font-bold">{activeMeta.label}</span>
+                </>
+              )}
+            </nav>
+          </div>
+
+          <span className="hidden sm:inline text-[11px] text-slate-400 font-medium">
+            Klik modul di sidebar untuk berpindah tampilan
+          </span>
+        </div>
+
+        {/* Main Content Area */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {!isCurrentTabPermitted ? (
           <div className="bg-white border border-rose-200 rounded-3xl p-8 sm:p-12 text-center shadow-xs max-w-2xl mx-auto my-12 space-y-4 animate-fade-in">
             <div className="h-16 w-16 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
@@ -850,6 +909,7 @@ export default function HomePage() {
           CloveERP &middot; Sistem Terpadu Perajangan Cengkeh, Pengadaan Bahan Baku (MRP), HRIS Payroll &amp; Keuangan
         </p>
       </footer>
+      </div>
     </div>
   );
 }
