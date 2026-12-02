@@ -760,7 +760,15 @@ export default function HomePage() {
               <InventoryModule
                 inventory={inventory}
                 mutations={mutations}
+                orders={orders}
+                machines={machines}
                 onOpenAddMutation={() => setActiveModal('add-mutation')}
+                onUpdateInventoryItem={(updatedItem) =>
+                  setInventory((prev) =>
+                    prev.map((item) => (item.id === updatedItem.id ? updatedItem : item))
+                  )
+                }
+                onBulkUpdateInventory={(updatedList) => setInventory(updatedList)}
               />
             )}
 

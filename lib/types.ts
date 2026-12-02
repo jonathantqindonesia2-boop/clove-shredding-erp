@@ -64,8 +64,19 @@ export interface InventoryItem {
   category: InventoryCategory;
   currentStockKg: number;
   minBufferKg: number;
+  maxCapacityKg?: number;
   unit: string;
   storageBin: string;
+  locatorCode?: string;
+  isManualMinMax?: boolean;
+}
+
+export interface WarehouseFormulaConfig {
+  totalWarehouseCapacityKg: number;
+  operatingHoursPerDay: number;
+  safetyStockDays: number;
+  maxCoverDays: number;
+  leadTimeDays: number;
 }
 
 export interface StockMutation {

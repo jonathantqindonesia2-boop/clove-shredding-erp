@@ -250,8 +250,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'RAW_MATERIAL',
     currentStockKg: 28500,
     minBufferKg: 10000,
+    maxCapacityKg: 45000,
     unit: 'kg',
     storageBin: 'Silo Bahan Baku A-1',
+    locatorCode: 'LOC-A01',
   },
   {
     id: 'INV-RAW-02',
@@ -260,8 +262,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'RAW_MATERIAL',
     currentStockKg: 15200,
     minBufferKg: 5000,
+    maxCapacityKg: 25000,
     unit: 'kg',
     storageBin: 'Silo Bahan Baku A-2',
+    locatorCode: 'LOC-A02',
   },
   {
     id: 'INV-FG-01',
@@ -270,8 +274,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'FINISHED_GOODS',
     currentStockKg: 8200,
     minBufferKg: 3000,
+    maxCapacityKg: 15000,
     unit: 'kg',
     storageBin: 'Gudang Ekspedisi B-1',
+    locatorCode: 'LOC-B01',
   },
   {
     id: 'INV-FG-02',
@@ -280,8 +286,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'FINISHED_GOODS',
     currentStockKg: 5600,
     minBufferKg: 2500,
+    maxCapacityKg: 12000,
     unit: 'kg',
     storageBin: 'Gudang Ekspedisi B-2',
+    locatorCode: 'LOC-B02',
   },
   {
     id: 'INV-BYP-01',
@@ -290,8 +298,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'BYPRODUCT_DUST',
     currentStockKg: 2450,
     minBufferKg: 500,
+    maxCapacityKg: 6000,
     unit: 'kg',
     storageBin: 'Silo Siklon Limbah C-1',
+    locatorCode: 'LOC-C01',
   },
   {
     id: 'INV-STM-01',
@@ -300,8 +310,10 @@ export const INITIAL_INVENTORY: InventoryItem[] = [
     category: 'STEMS',
     currentStockKg: 3800,
     minBufferKg: 1000,
+    maxCapacityKg: 8000,
     unit: 'kg',
     storageBin: 'Bunker Gagang C-2',
+    locatorCode: 'LOC-C02',
   },
 ];
 
