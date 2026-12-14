@@ -604,7 +604,7 @@ export default function UserAccessModule({
                         >
                           <option value="BOTH">Keduanya (001+002 &amp; 001)</option>
                           <option value="ALL_001_002">Menyeluruh (001+002)</option>
-                          <option value="ONLY_001">Khusus PPN (Hanya 001)</option>
+                          <option value="ONLY_001">Hanya 001</option>
                         </select>
                       </td>
 

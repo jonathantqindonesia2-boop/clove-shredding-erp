@@ -103,7 +103,7 @@ export default function FinancialModule({
     periodSparePartMutations
   );
 
-  // Scope 2: Khusus PPN (Hanya 001)
+  // Scope 2: Khusus (Hanya 001)
   const only001Orders = periodOrders.filter((o) => (o.taxCode || '001') === '001');
   const only001OrderIds = new Set(only001Orders.map((o) => o.id));
   const only001Batches = periodBatches.filter((b) => only001OrderIds.has(b.orderId));
@@ -121,8 +121,6 @@ export default function FinancialModule({
     spareParts,
     periodSparePartMutations
   );
-
-  const ppnKeluaran001 = Math.round(only001Statements.pnl.revenue.cloveCleanSales * 0.11);
 
   const activeStatements = effectiveScope === 'ONLY_001' ? only001Statements : allStatements;
   const { pnl, balanceSheet, journalEntries, unitCostPerKg, averageSellingPricePerKg } =
@@ -215,19 +213,19 @@ export default function FinancialModule({
         exportLabel="Tarik Jurnal (CSV)"
       />
 
-      {/* Dual Financial Report Scope Selector (001+002 vs Only 001 PPN) Controlled by RBAC */}
+      {/* Dual Financial Report Scope Selector (001+002 vs Only 001) Controlled by RBAC */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>Pilihan Entitas Laporan Keuangan (Koding Order 001 PPN &amp; 002 Non-PPN)</span>
+              <span>Pilihan Entitas Laporan Keuangan (Kode Order 001 &amp; 002)</span>
             </h3>
             <p className="text-[11px] text-slate-500">
               {financeReportAccess === 'BOTH'
-                ? 'Hak akses Anda mengizinkan melihat Laporan Menyeluruh (001+002) dan Laporan Khusus PPN (Hanya 001).'
+                ? 'Hak akses Anda mengizinkan melihat Laporan Menyeluruh (001+002) dan Laporan Khusus (Hanya 001).'
                 : financeReportAccess === 'ONLY_001'
-                ? 'Hak akses akun Anda dibatasi hanya untuk Laporan Keuangan Khusus PPN (001).'
+                ? 'Hak akses akun Anda dibatasi hanya untuk Laporan Keuangan Khusus (Hanya 001).'
                 : 'Hak akses akun Anda dibatasi hanya untuk Laporan Keuangan Menyeluruh (001 + 002).'}
             </p>
           </div>
@@ -250,7 +248,7 @@ export default function FinancialModule({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">1. Laporan Menyeluruh (001 + 002)</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  {periodOrders.length} Order (PPN &amp; Non-PPN)
+                  {periodOrders.length} Order (001 &amp; 002)
                 </span>
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-600">
@@ -271,14 +269,13 @@ export default function FinancialModule({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-900">2. Laporan Khusus PPN (Hanya 001)</span>
+                <span className="font-bold text-slate-900">2. Laporan Khusus (Hanya 001)</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
                   {only001Orders.length} Order 001
                 </span>
               </div>
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-600">
                 <span>Pendapatan 001: <strong>{formatIDR(only001Statements.pnl.revenue.totalRevenue)}</strong></span>
-                <span>PPN 11%: <strong className="text-blue-700">{formatIDR(ppnKeluaran001)}</strong></span>
                 <span>Laba Bersih: <strong className="text-emerald-700">{formatIDR(only001Statements.pnl.netIncome)}</strong></span>
               </div>
             </button>

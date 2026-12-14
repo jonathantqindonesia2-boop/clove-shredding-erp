@@ -235,14 +235,14 @@ function AddOrderForm({
             />
           </div>
           <div>
-            <label className="font-semibold text-slate-700 block mb-1">Koding Pajak Order:</label>
+            <label className="font-semibold text-slate-700 block mb-1">Kode Order:</label>
             <select
               value={taxCode}
               onChange={(e) => setTaxCode(e.target.value as OrderTaxCode)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white"
             >
-              <option value="001">001 - Order Dengan PPN (11%)</option>
-              <option value="002">002 - Order Non-PPN (0%)</option>
+              <option value="001">001</option>
+              <option value="002">002</option>
             </select>
           </div>
         </div>

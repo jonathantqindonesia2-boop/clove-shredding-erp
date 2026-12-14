@@ -4,7 +4,7 @@ export type OrderStatus = 'Antrian' | 'Sedang Diproses' | 'Selesai' | 'Terlambat
 
 export type OrderPriority = 'Standar' | 'Tinggi (Rush)' | 'Ekspor Prioritas';
 
-export type OrderTaxCode = '001' | '002'; // 001 = Dengan PPN (11%), 002 = Non-PPN (0%)
+export type OrderTaxCode = '001' | '002';
 
 export interface Order {
   id: string;

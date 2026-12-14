@@ -63,10 +63,10 @@ export default function OrdersModule({
   const handleExportOrdersCsv = () => {
     downloadCsv(
       `order-rajang-cengkeh-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['No. Order', 'Koding Pajak', 'Klien', 'Tanggal Order', 'Deadline', 'Ukuran Rajang', 'Qty (Kg)', 'Progress (Kg)', 'Status'],
+      ['No. Order', 'Kode Order', 'Klien', 'Tanggal Order', 'Deadline', 'Ukuran Rajang', 'Qty (Kg)', 'Progress (Kg)', 'Status'],
       filteredOrders.map((o) => [
         o.orderNumber,
-        (o.taxCode || '001') === '001' ? '001 (PPN)' : '002 (Non-PPN)',
+        o.taxCode || '001',
         o.clientName,
         o.orderDate,
         o.deadline,
@@ -121,15 +121,15 @@ export default function OrdersModule({
             ))}
           </div>
 
-          {/* Tax Code Filter (001 PPN / 002 Non-PPN) */}
+          {/* Kode Order Filter (001 / 002) */}
           <select
             value={taxFilter}
             onChange={(e) => setTaxFilter(e.target.value as 'ALL' | '001' | '002')}
             className="py-1.5 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:ring-2 focus:ring-emerald-500/20"
           >
             <option value="ALL">Semua Kode (001 &amp; 002)</option>
-            <option value="001">001 &middot; PPN (11%)</option>
-            <option value="002">002 &middot; Non-PPN</option>
+            <option value="001">001</option>
+            <option value="002">002</option>
           </select>
         </div>
 
@@ -178,7 +178,7 @@ export default function OrdersModule({
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
-                        {(order.taxCode || '001') === '001' ? '001 · PPN' : '002 · Non-PPN'}
+                        {(order.taxCode || '001') === '001' ? '001' : '002'}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${priorityBadge}`}
