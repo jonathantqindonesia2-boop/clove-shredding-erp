@@ -26,6 +26,7 @@ import { HRISPayrollAllocation, JournalEntry, PricingConfig, PurchaseOrder } fro
 import { generateFinancialStatements } from '../lib/financial-engine';
 import { HRIS_WORKERS } from '../lib/hris-integration';
 import { SparePart, SparePartStockMutation } from '../lib/sparepart-types';
+import { FinanceReportAccess } from '../lib/auth-types';
 import { generateCorporateHealthCheck } from '../lib/corporate-healthcheck';
 import CorporateHealthCheckView from './CorporateHealthCheckView';
 import PeriodFilterBar, {
@@ -46,6 +47,7 @@ interface FinancialModuleProps {
   spareParts?: SparePart[];
   sparePartMutations?: SparePartStockMutation[];
   machines?: Machine[];
+  financeReportAccess?: FinanceReportAccess;
   onSyncHRIS: () => void;
   onOpenPricingModal: () => void;
 }
@@ -61,6 +63,7 @@ export default function FinancialModule({
   spareParts = [],
   sparePartMutations = [],
   machines = [],
+  financeReportAccess = 'BOTH',
   onSyncHRIS,
   onOpenPricingModal,
 }: FinancialModuleProps) {
@@ -68,6 +71,17 @@ export default function FinancialModule({
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
+  const [selectedReportScope, setSelectedReportScope] = useState<'ALL_001_002' | 'ONLY_001'>(
+    financeReportAccess === 'ONLY_001' ? 'ONLY_001' : 'ALL_001_002'
+  );
+
+  // Enforce RBAC access restriction
+  const effectiveScope: 'ALL_001_002' | 'ONLY_001' =
+    financeReportAccess === 'BOTH'
+      ? selectedReportScope
+      : financeReportAccess === 'ONLY_001'
+      ? 'ONLY_001'
+      : 'ALL_001_002';
 
   // Filter financial source data by selected period
   const periodOrders = orders.filter((o) => matchesPeriodFilter(o.orderDate, periodFilter));
@@ -76,26 +90,50 @@ export default function FinancialModule({
   const periodPurchaseOrders = purchaseOrders.filter((po) => matchesPeriodFilter(po.orderDate, periodFilter));
   const periodSparePartMutations = sparePartMutations.filter((m) => matchesPeriodFilter(m.date, periodFilter));
 
-  // Compute live statements using dynamic pricing, purchase orders & spareparts
+  // Scope 1: Menyeluruh (001 + 002)
+  const allStatements = generateFinancialStatements(
+    periodOrders,
+    periodBatches,
+    inventory,
+    periodShipments,
+    hrisPayroll,
+    pricing,
+    periodPurchaseOrders,
+    spareParts,
+    periodSparePartMutations
+  );
+
+  // Scope 2: Khusus PPN (Hanya 001)
+  const only001Orders = periodOrders.filter((o) => (o.taxCode || '001') === '001');
+  const only001OrderIds = new Set(only001Orders.map((o) => o.id));
+  const only001Batches = periodBatches.filter((b) => only001OrderIds.has(b.orderId));
+  const only001POs = periodPurchaseOrders.filter(
+    (po) => !po.linkedCustomerOrderId || only001OrderIds.has(po.linkedCustomerOrderId)
+  );
+  const only001Statements = generateFinancialStatements(
+    only001Orders,
+    only001Batches,
+    inventory,
+    periodShipments,
+    hrisPayroll,
+    pricing,
+    only001POs,
+    spareParts,
+    periodSparePartMutations
+  );
+
+  const ppnKeluaran001 = Math.round(only001Statements.pnl.revenue.cloveCleanSales * 0.11);
+
+  const activeStatements = effectiveScope === 'ONLY_001' ? only001Statements : allStatements;
   const { pnl, balanceSheet, journalEntries, unitCostPerKg, averageSellingPricePerKg } =
-    generateFinancialStatements(
-      periodOrders,
-      periodBatches,
-      inventory,
-      periodShipments,
-      hrisPayroll,
-      pricing,
-      periodPurchaseOrders,
-      spareParts,
-      periodSparePartMutations
-    );
+    activeStatements;
 
   // Generate deterministic corporate health check & board diagnostic report
   const healthCheck = generateCorporateHealthCheck(
     pnl,
     balanceSheet,
-    periodOrders,
-    periodBatches,
+    effectiveScope === 'ONLY_001' ? only001Orders : periodOrders,
+    effectiveScope === 'ONLY_001' ? only001Batches : periodBatches,
     machines,
     spareParts,
     periodSparePartMutations
@@ -176,6 +214,77 @@ export default function FinancialModule({
         onExportCsv={handleExportJournalCsv}
         exportLabel="Tarik Jurnal (CSV)"
       />
+
+      {/* Dual Financial Report Scope Selector (001+002 vs Only 001 PPN) Controlled by RBAC */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span>Pilihan Entitas Laporan Keuangan (Koding Order 001 PPN &amp; 002 Non-PPN)</span>
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              {financeReportAccess === 'BOTH'
+                ? 'Hak akses Anda mengizinkan melihat Laporan Menyeluruh (001+002) dan Laporan Khusus PPN (Hanya 001).'
+                : financeReportAccess === 'ONLY_001'
+                ? 'Hak akses akun Anda dibatasi hanya untuk Laporan Keuangan Khusus PPN (001).'
+                : 'Hak akses akun Anda dibatasi hanya untuk Laporan Keuangan Menyeluruh (001 + 002).'}
+            </p>
+          </div>
+          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 self-start sm:self-auto">
+            Akses RBAC: {financeReportAccess}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          {(financeReportAccess === 'BOTH' || financeReportAccess === 'ALL_001_002') && (
+            <button
+              type="button"
+              onClick={() => setSelectedReportScope('ALL_001_002')}
+              className={`p-3.5 rounded-xl border text-left transition ${
+                effectiveScope === 'ALL_001_002'
+                  ? 'bg-emerald-50/70 border-emerald-400 ring-2 ring-emerald-500/20'
+                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-900">1. Laporan Menyeluruh (001 + 002)</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  {periodOrders.length} Order (PPN &amp; Non-PPN)
+                </span>
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-600">
+                <span>Pendapatan: <strong>{formatIDR(allStatements.pnl.revenue.totalRevenue)}</strong></span>
+                <span>Laba Bersih: <strong className="text-emerald-700">{formatIDR(allStatements.pnl.netIncome)}</strong></span>
+              </div>
+            </button>
+          )}
+
+          {(financeReportAccess === 'BOTH' || financeReportAccess === 'ONLY_001') && (
+            <button
+              type="button"
+              onClick={() => setSelectedReportScope('ONLY_001')}
+              className={`p-3.5 rounded-xl border text-left transition ${
+                effectiveScope === 'ONLY_001'
+                  ? 'bg-blue-50/70 border-blue-400 ring-2 ring-blue-500/20'
+                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-900">2. Laporan Khusus PPN (Hanya 001)</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                  {only001Orders.length} Order 001
+                </span>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span>Pendapatan 001: <strong>{formatIDR(only001Statements.pnl.revenue.totalRevenue)}</strong></span>
+                <span>PPN 11%: <strong className="text-blue-700">{formatIDR(ppnKeluaran001)}</strong></span>
+                <span>Laba Bersih: <strong className="text-emerald-700">{formatIDR(only001Statements.pnl.netIncome)}</strong></span>
+              </div>
+            </button>
+          )}
+        </div>
+      </div>
       {/* Top Banner with HRIS Sync Integration Status & Dynamic Price Configuration */}
       <div className="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white rounded-2xl p-6 shadow-md border border-emerald-900/40">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

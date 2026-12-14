@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { X, Sparkles, ShoppingCart, Wrench, ArrowDownLeft } from 'lucide-react';
-import { CutSize, InventoryItem, Machine, Order, OrderPriority, QCStatus } from '../lib/types';
+import { CutSize, InventoryItem, Machine, Order, OrderPriority, OrderTaxCode, QCStatus } from '../lib/types';
 import { PurchaseOrder } from '../lib/financial-types';
 import { MachineCodeDef, RequisitionUrgency, SparePart, SparePartRequisition } from '../lib/sparepart-types';
 import { calculateYieldMetrics } from '../lib/calculations';
@@ -177,6 +177,7 @@ function AddOrderForm({
   const [deadlineHours, setDeadlineHours] = useState<number>(24);
   const [machineId, setMachineId] = useState(machines[0]?.id || 'MS-01');
   const [priority, setPriority] = useState<OrderPriority>('Standar');
+  const [taxCode, setTaxCode] = useState<OrderTaxCode>('001');
   const [notes, setNotes] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -185,6 +186,7 @@ function AddOrderForm({
     const newOrder: Order = {
       id: `ORD-${Date.now().toString().slice(-5)}`,
       orderNumber,
+      taxCode,
       clientName,
       cutSize,
       quantityKg,
@@ -232,6 +234,20 @@ function AddOrderForm({
               className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono"
             />
           </div>
+          <div>
+            <label className="font-semibold text-slate-700 block mb-1">Koding Pajak Order:</label>
+            <select
+              value={taxCode}
+              onChange={(e) => setTaxCode(e.target.value as OrderTaxCode)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold bg-white"
+            >
+              <option value="001">001 - Order Dengan PPN (11%)</option>
+              <option value="002">002 - Order Non-PPN (0%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="font-semibold text-slate-700 block mb-1">Ukuran Rajangan:</label>
             <select

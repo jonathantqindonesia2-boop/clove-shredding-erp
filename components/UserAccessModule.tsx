@@ -30,7 +30,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { AppUser, AuditActionType, AuditLogEntry, SYSTEM_MODULES, UserRole, UserStatus } from '../lib/auth-types';
+import { AppUser, AuditActionType, AuditLogEntry, FinanceReportAccess, SYSTEM_MODULES, UserRole, UserStatus } from '../lib/auth-types';
 import { ROLE_DEFAULT_MODULES } from '../lib/auth-data';
 import { TabKey } from './TabNavigation';
 import PeriodFilterBar, {
@@ -44,6 +44,7 @@ interface UserAccessModuleProps {
   users: AppUser[];
   auditLogs: AuditLogEntry[];
   onUpdateUserModules: (userId: string, newModules: TabKey[]) => void;
+  onUpdateUserFinanceAccess?: (userId: string, access: FinanceReportAccess) => void;
   onUpdateUserStatus: (userId: string, status: UserStatus) => void;
   onAddUser: (user: Omit<AppUser, 'id' | 'createdAt' | 'lastLoginAt' | 'lastLoginIp'>) => void;
   onSwitchUser: (user: AppUser) => void;
@@ -55,6 +56,7 @@ export default function UserAccessModule({
   users,
   auditLogs,
   onUpdateUserModules,
+  onUpdateUserFinanceAccess,
   onUpdateUserStatus,
   onAddUser,
   onSwitchUser,
@@ -493,6 +495,7 @@ export default function UserAccessModule({
                       <span className="text-[9px] text-slate-400 block font-normal">{mod.category}</span>
                     </th>
                   ))}
+                  <th className="p-3.5 text-center min-w-[165px]">Akses Lap. Keuangan</th>
                   <th className="p-3.5 text-center min-w-[120px]">Aksi Cepat</th>
                 </tr>
               </thead>
@@ -573,6 +576,37 @@ export default function UserAccessModule({
                           </td>
                         );
                       })}
+
+                      {/* Finance Report Access (001 / 002) */}
+                      <td className="p-2 text-center">
+                        <select
+                          disabled={!isSuperAdmin || !user.allowedModules.includes('finance')}
+                          value={user.financeReportAccess || 'BOTH'}
+                          onChange={(e) => {
+                            const nextAccess = e.target.value as FinanceReportAccess;
+                            if (onUpdateUserFinanceAccess) {
+                              onUpdateUserFinanceAccess(user.id, nextAccess);
+                              onAddAuditLog({
+                                userId: currentUser.id,
+                                username: currentUser.username,
+                                name: currentUser.name,
+                                role: currentUser.role,
+                                roleLabel: currentUser.roleLabel,
+                                action: 'PERMISSION_CHANGED',
+                                status: 'SUCCESS',
+                                ipAddress: '192.168.1.10',
+                                device: 'Console / Web UI',
+                                details: `Hak akses Laporan Keuangan user ${user.username} diubah menjadi ${nextAccess}.`,
+                              });
+                            }
+                          }}
+                          className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white text-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <option value="BOTH">Keduanya (001+002 &amp; 001)</option>
+                          <option value="ALL_001_002">Menyeluruh (001+002)</option>
+                          <option value="ONLY_001">Khusus PPN (Hanya 001)</option>
+                        </select>
+                      </td>
 
                       {/* Quick Action */}
                       <td className="p-3 text-center whitespace-nowrap space-x-1">

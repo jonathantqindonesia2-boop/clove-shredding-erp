@@ -40,6 +40,7 @@ export default function OrdersModule({
 }: OrdersModuleProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [taxFilter, setTaxFilter] = useState<'ALL' | '001' | '002'>('ALL');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
 
   const filteredOrders = orders.filter((order) => {
@@ -51,17 +52,21 @@ export default function OrdersModule({
     const matchesStatus =
       statusFilter === 'Semua' ? true : order.status === statusFilter;
 
+    const orderTaxCode = order.taxCode || '001';
+    const matchesTax = taxFilter === 'ALL' ? true : orderTaxCode === taxFilter;
+
     const matchesPeriod = matchesPeriodFilter(order.orderDate, periodFilter);
 
-    return matchesSearch && matchesStatus && matchesPeriod;
+    return matchesSearch && matchesStatus && matchesTax && matchesPeriod;
   });
 
   const handleExportOrdersCsv = () => {
     downloadCsv(
       `order-rajang-cengkeh-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['No. Order', 'Klien', 'Tanggal Order', 'Deadline', 'Ukuran Rajang', 'Qty (Kg)', 'Progress (Kg)', 'Status'],
+      ['No. Order', 'Koding Pajak', 'Klien', 'Tanggal Order', 'Deadline', 'Ukuran Rajang', 'Qty (Kg)', 'Progress (Kg)', 'Status'],
       filteredOrders.map((o) => [
         o.orderNumber,
+        (o.taxCode || '001') === '001' ? '001 (PPN)' : '002 (Non-PPN)',
         o.clientName,
         o.orderDate,
         o.deadline,
@@ -115,6 +120,17 @@ export default function OrdersModule({
               </button>
             ))}
           </div>
+
+          {/* Tax Code Filter (001 PPN / 002 Non-PPN) */}
+          <select
+            value={taxFilter}
+            onChange={(e) => setTaxFilter(e.target.value as 'ALL' | '001' | '002')}
+            className="py-1.5 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white focus:ring-2 focus:ring-emerald-500/20"
+          >
+            <option value="ALL">Semua Kode (001 &amp; 002)</option>
+            <option value="001">001 &middot; PPN (11%)</option>
+            <option value="002">002 &middot; Non-PPN</option>
+          </select>
         </div>
 
         <button
@@ -151,9 +167,18 @@ export default function OrdersModule({
                 {/* Header: Order No, Client & Priority */}
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-slate-400">
                         {order.orderNumber}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                          (order.taxCode || '001') === '001'
+                            ? 'bg-blue-50 text-blue-700 border-blue-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {(order.taxCode || '001') === '001' ? '001 · PPN' : '002 · Non-PPN'}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${priorityBadge}`}

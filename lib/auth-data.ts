@@ -84,6 +84,7 @@ export const INITIAL_USERS: AppUser[] = [
     roleLabel: 'Super Administrator',
     department: 'Information Technology & Systems',
     status: 'ACTIVE',
+    financeReportAccess: 'BOTH',
     avatarBg: 'bg-rose-600',
     avatarText: 'SA',
     allowedModules: [
@@ -113,6 +114,7 @@ export const INITIAL_USERS: AppUser[] = [
     roleLabel: 'Direktur Utama / Board',
     department: 'Board of Directors',
     status: 'ACTIVE',
+    financeReportAccess: 'BOTH',
     avatarBg: 'bg-indigo-600',
     avatarText: 'HG',
     allowedModules: [
@@ -252,6 +254,7 @@ export const INITIAL_USERS: AppUser[] = [
     roleLabel: 'Finance & Accounting Lead',
     department: 'Finance & Accounting',
     status: 'ACTIVE',
+    financeReportAccess: 'BOTH',
     avatarBg: 'bg-emerald-700',
     avatarText: 'MI',
     allowedModules: [

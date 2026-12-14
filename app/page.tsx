@@ -20,7 +20,7 @@ import UserAccessModule from '../components/UserAccessModule';
 import LoginModal from '../components/LoginModal';
 import ImsModule from '../components/ImsModule';
 import { ChevronRight, Menu, PanelLeftOpen, ShieldAlert } from 'lucide-react';
-import { AppUser, AuditLogEntry, UserStatus } from '../lib/auth-types';
+import { AppUser, AuditLogEntry, FinanceReportAccess, UserStatus } from '../lib/auth-types';
 import { INITIAL_USERS, INITIAL_AUDIT_LOGS } from '../lib/auth-data';
 
 import {
@@ -528,6 +528,15 @@ export default function HomePage() {
     }
   };
 
+  const handleUpdateUserFinanceAccess = (userId: string, access: FinanceReportAccess) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, financeReportAccess: access } : u))
+    );
+    if (currentUser.id === userId) {
+      setCurrentUser((prev) => ({ ...prev, financeReportAccess: access }));
+    }
+  };
+
   const handleUpdateUserStatus = (userId: string, newStatus: UserStatus) => {
     setUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, status: newStatus } : u))
@@ -765,6 +774,7 @@ export default function HomePage() {
                 spareParts={spareParts}
                 sparePartMutations={sparePartMutations}
                 machines={machines}
+                financeReportAccess={currentUser.financeReportAccess || 'BOTH'}
                 onSyncHRIS={handleSyncHRIS}
                 onOpenPricingModal={() => setIsPricingModalOpen(true)}
               />
@@ -853,6 +863,7 @@ export default function HomePage() {
                 users={users}
                 auditLogs={auditLogs}
                 onUpdateUserModules={handleUpdateUserModules}
+                onUpdateUserFinanceAccess={handleUpdateUserFinanceAccess}
                 onUpdateUserStatus={handleUpdateUserStatus}
                 onAddUser={handleAddUser}
                 onSwitchUser={handleSelectLoginUser}

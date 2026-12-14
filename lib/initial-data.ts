@@ -127,6 +127,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ORD-2026-001',
     orderNumber: 'PO-GG-2026/XI/088',
+    taxCode: '001',
     clientName: 'PT Gudang Garam Tbk',
     cutSize: '0.6mm',
     quantityKg: 10000,
@@ -141,6 +142,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ORD-2026-002',
     orderNumber: 'PO-DJ-2026/XI/142',
+    taxCode: '001',
     clientName: 'PT Djarum Pratama',
     cutSize: '0.8mm',
     quantityKg: 8500,
@@ -155,6 +157,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ORD-2026-003',
     orderNumber: 'PO-SP-2026/XI/019',
+    taxCode: '002',
     clientName: 'HM Sampoerna Kretek',
     cutSize: '0.4mm',
     quantityKg: 4000,
@@ -169,6 +172,7 @@ export const INITIAL_ORDERS: Order[] = [
   {
     id: 'ORD-2026-004',
     orderNumber: 'PO-WS-2026/XI/305',
+    taxCode: '001',
     clientName: 'PT Wismilak Inti Makmur',
     cutSize: '1.0mm',
     quantityKg: 6000,

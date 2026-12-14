@@ -12,6 +12,8 @@ export type UserRole =
 
 export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'INACTIVE';
 
+export type FinanceReportAccess = 'BOTH' | 'ALL_001_002' | 'ONLY_001';
+
 export interface AppUser {
   id: string;
   username: string;
@@ -24,6 +26,7 @@ export interface AppUser {
   avatarBg: string;
   avatarText: string;
   allowedModules: TabKey[];
+  financeReportAccess?: FinanceReportAccess;
   lastLoginAt: string;
   lastLoginIp: string;
   createdAt: string;
