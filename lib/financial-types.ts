@@ -1,8 +1,20 @@
+export type Psak118Category =
+  | 'OPERATING'
+  | 'INVESTING'
+  | 'FINANCING'
+  | 'INCOME_TAX'
+  | 'DISCONTINUED'
+  | 'BALANCE_SHEET';
+
 export interface ChartOfAccount {
   code: string;
   name: string;
   category: 'ASSET' | 'LIABILITY' | 'EQUITY' | 'REVENUE' | 'COGS' | 'EXPENSE';
   normalBalance: 'DEBIT' | 'CREDIT';
+  psak118Category?: Psak118Category;
+  psak118Presentation?: string;
+  customAmount?: number;
+  isCustom?: boolean;
 }
 
 export interface JournalEntry {
@@ -105,8 +117,25 @@ export interface ProfitAndLossStatement {
     officeAndGeneralSupplies: number;
     totalOpex: number;
   };
-  operatingIncome: number; // EBITDA
-  taxExpense: number; // Estimasi PPh Badan (22%)
+  operatingIncome: number; // Operating Profit (Subtotal Wajib 1 PSAK 118)
+  investingCategory: {
+    depositInterestIncome: number; // [4201] Pendapatan Bunga Deposito
+    investmentGainLoss: number; // [4202] Keuntungan/Kerugian Investasi
+    otherInvestingNet: number;
+    totalInvesting: number;
+  };
+  profitBeforeFinancingAndTax: number; // Subtotal Wajib 2 PSAK 118 (Operating Profit + Investing)
+  financingCategory: {
+    bankLoanInterestExpense: number; // [7101] Beban Bunga Pinjaman Bank
+    leaseLiabilityInterestExpense: number; // [7102] Beban Bunga Liabilitas Sewa
+    otherFinancingNet: number;
+    totalFinancing: number;
+  };
+  profitBeforeIncomeTax: number;
+  taxExpense: number; // [8101] Beban PPh Badan Kini (22%)
+  profitFromContinuingOperations: number;
+  discontinuedOperations: number; // [9101] Operasi yang Dihentikan
+  ebitdaUktm: number; // UKTM / MPM (Operating Profit + Penyusutan) untuk CALK PSAK 118
   netIncome: number; // Laba Bersih
   netMarginPercent: number;
 }

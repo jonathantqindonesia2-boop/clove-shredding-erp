@@ -12,18 +12,28 @@ import {
   Download,
   FileSpreadsheet,
   Link2,
+  Plus,
   RefreshCw,
   Scale,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Trash2,
   TrendingUp,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { BatchQC, InventoryItem, Machine, Order, Shipment } from '../lib/types';
-import { HRISPayrollAllocation, JournalEntry, PricingConfig, PurchaseOrder } from '../lib/financial-types';
-import { generateFinancialStatements } from '../lib/financial-engine';
+import {
+  ChartOfAccount,
+  HRISPayrollAllocation,
+  JournalEntry,
+  PricingConfig,
+  Psak118Category,
+  PurchaseOrder,
+} from '../lib/financial-types';
+import { FACTORY_COA, generateFinancialStatements } from '../lib/financial-engine';
 import { HRIS_WORKERS } from '../lib/hris-integration';
 import { SparePart, SparePartStockMutation } from '../lib/sparepart-types';
 import { FinanceReportAccess } from '../lib/auth-types';
@@ -67,13 +77,55 @@ export default function FinancialModule({
   onSyncHRIS,
   onOpenPricingModal,
 }: FinancialModuleProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'pnl' | 'balance' | 'costing' | 'hris' | 'journal' | 'healthcheck'>('pnl');
+  const [activeSubTab, setActiveSubTab] = useState<'pnl' | 'balance' | 'costing' | 'hris' | 'journal' | 'coa' | 'healthcheck'>('pnl');
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [periodFilter, setPeriodFilter] = useState<PeriodFilterState>(DEFAULT_PERIOD_FILTER);
   const [selectedReportScope, setSelectedReportScope] = useState<'ALL_001_002' | 'ONLY_001'>(
     financeReportAccess === 'ONLY_001' ? 'ONLY_001' : 'ALL_001_002'
   );
+
+  // Master COA & Fitur Tambah COA Baru (PSAK 118)
+  const [coaAccounts, setCoaAccounts] = useState<ChartOfAccount[]>(FACTORY_COA);
+  const [coaFilterPsak, setCoaFilterPsak] = useState<string>('ALL');
+  const [isAddCoaOpen, setIsAddCoaOpen] = useState(false);
+  const [newCoaCode, setNewCoaCode] = useState('');
+  const [newCoaName, setNewCoaName] = useState('');
+  const [newCoaCategory, setNewCoaCategory] = useState<ChartOfAccount['category']>('EXPENSE');
+  const [newCoaNormalBalance, setNewCoaNormalBalance] = useState<ChartOfAccount['normalBalance']>('DEBIT');
+  const [newCoaPsak118, setNewCoaPsak118] = useState<Psak118Category>('OPERATING');
+  const [newCoaPresentation, setNewCoaPresentation] = useState('Other Operating Expenses');
+  const [newCoaAmount, setNewCoaAmount] = useState<number>(0);
+
+  const customCoaAccounts = coaAccounts.filter((c) => c.isCustom);
+
+  const handleAddCoaSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCoaCode.trim() || !newCoaName.trim()) return;
+    if (coaAccounts.some((c) => c.code === newCoaCode.trim())) {
+      alert(`Kode COA ${newCoaCode.trim()} sudah terdaftar!`);
+      return;
+    }
+    const newCoa: ChartOfAccount = {
+      code: newCoaCode.trim(),
+      name: newCoaName.trim(),
+      category: newCoaCategory,
+      normalBalance: newCoaNormalBalance,
+      psak118Category: newCoaPsak118,
+      psak118Presentation: newCoaPresentation.trim() || 'Lainnya',
+      customAmount: Number(newCoaAmount) || 0,
+      isCustom: true,
+    };
+    setCoaAccounts((prev) => [...prev, newCoa]);
+    setIsAddCoaOpen(false);
+    setNewCoaCode('');
+    setNewCoaName('');
+    setNewCoaAmount(0);
+  };
+
+  const handleDeleteCustomCoa = (code: string) => {
+    setCoaAccounts((prev) => prev.filter((c) => c.code !== code));
+  };
 
   // Enforce RBAC access restriction
   const effectiveScope: 'ALL_001_002' | 'ONLY_001' =
@@ -100,7 +152,8 @@ export default function FinancialModule({
     pricing,
     periodPurchaseOrders,
     spareParts,
-    periodSparePartMutations
+    periodSparePartMutations,
+    customCoaAccounts
   );
 
   // Scope 2: Khusus (Hanya 001)
@@ -119,7 +172,8 @@ export default function FinancialModule({
     pricing,
     only001POs,
     spareParts,
-    periodSparePartMutations
+    periodSparePartMutations,
+    customCoaAccounts
   );
 
   const activeStatements = effectiveScope === 'ONLY_001' ? only001Statements : allStatements;
@@ -472,6 +526,18 @@ export default function FinancialModule({
         </button>
 
         <button
+          onClick={() => setActiveSubTab('coa')}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold whitespace-nowrap transition ${
+            activeSubTab === 'coa'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'text-blue-700 bg-blue-50 hover:bg-blue-100/80 border border-blue-200'
+          }`}
+        >
+          <FileSpreadsheet className="h-4 w-4" />
+          <span>Master COA &amp; PSAK 118 ({coaAccounts.length})</span>
+        </button>
+
+        <button
           onClick={() => setActiveSubTab('healthcheck')}
           className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-semibold whitespace-nowrap transition ${
             activeSubTab === 'healthcheck'
@@ -484,19 +550,30 @@ export default function FinancialModule({
         </button>
       </div>
 
-      {/* SUB-TAB 1: LAPORAN LABA RUGI (P&L) */}
+      {/* SUB-TAB 1: LAPORAN LABA RUGI (P&L) - PSAK 118 (2027) / IFRS 18 */}
       {activeSubTab === 'pnl' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
             <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Laporan Laba Rugi Komprehensif (Income Statement)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Standar Akuntansi Keuangan (SAK) Pabrik Perajangan Cengkeh &middot; {pnl.period}
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold text-slate-900">
+                  Laporan Laba Rugi Komprehensif (Statement of Profit or Loss)
+                </h3>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                  PSAK 118 (2027) / IFRS 18 Compliant
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Klasifikasi 5 Kategori Utama &amp; 2 Subtotal Wajib (Operating Profit &amp; Laba Sebelum Pendanaan &amp; Pajak) &middot; {pnl.period}
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveSubTab('coa')}
+                className="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-200 transition"
+              >
+                Kelola Kode COA &rarr;
+              </button>
               <button
                 onClick={onOpenPricingModal}
                 className="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition"
@@ -506,152 +583,341 @@ export default function FinancialModule({
             </div>
           </div>
 
-          <div className="space-y-4 text-xs">
-            {/* 1. Pendapatan */}
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-emerald-800 mb-2">
-                1. PENDAPATAN USAHA (REVENUE)
-              </h4>
-              <div className="space-y-2 pl-3 border-l-2 border-emerald-500">
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-700">Penjualan Cengkeh Rajang Bersih / Prima ke Pabrikan Rokok</span>
-                  <span className="font-semibold text-slate-900">{formatIDR(pnl.revenue.cloveCleanSales)}</span>
-                </div>
-                <div className="flex justify-between py-1 text-slate-600">
-                  <span>Penjualan Byproduct: Debu Cengkeh Siklon Murni (@{formatIDR(pricing.byproductDustPrice)}/kg)</span>
-                  <span className="font-medium">{formatIDR(pnl.revenue.dustByproductSales)}</span>
-                </div>
-                <div className="flex justify-between py-1 text-slate-600">
-                  <span>Penjualan Byproduct: Gagang Cengkeh Sortir (@{formatIDR(pricing.byproductStemPrice)}/kg)</span>
-                  <span className="font-medium">{formatIDR(pnl.revenue.stemByproductSales)}</span>
-                </div>
-                <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900 text-sm">
-                  <span>Total Pendapatan Usaha</span>
-                  <span className="text-emerald-600">{formatIDR(pnl.revenue.totalRevenue)}</span>
+          <div className="space-y-5 text-xs">
+            {/* A. OPERATING CATEGORY */}
+            <div className="space-y-4">
+              <div className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 font-extrabold text-emerald-900 text-[11px] uppercase tracking-wider">
+                A. OPERATING CATEGORY (KATEGORI OPERASI)
+              </div>
+
+              {/* 1. Pendapatan Operasional */}
+              <div>
+                <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-emerald-800 mb-2">
+                  1. Pendapatan Operasional (Operating Revenue)
+                </h4>
+                <div className="space-y-2 pl-3 border-l-2 border-emerald-500">
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-700">
+                      <span className="font-mono font-bold text-slate-500 mr-1.5">[4101]</span>
+                      Penjualan Cengkeh Rajang Bersih / Prima ke Pabrikan Rokok
+                    </span>
+                    <span className="font-semibold text-slate-900">{formatIDR(pnl.revenue.cloveCleanSales)}</span>
+                  </div>
+                  <div className="flex justify-between py-1 text-slate-600">
+                    <span>
+                      <span className="font-mono font-bold text-slate-500 mr-1.5">[4102]</span>
+                      Penjualan Byproduct: Debu Cengkeh Siklon Murni (@{formatIDR(pricing.byproductDustPrice)}/kg)
+                    </span>
+                    <span className="font-medium">{formatIDR(pnl.revenue.dustByproductSales)}</span>
+                  </div>
+                  <div className="flex justify-between py-1 text-slate-600">
+                    <span>
+                      <span className="font-mono font-bold text-slate-500 mr-1.5">[4103]</span>
+                      Penjualan Byproduct: Gagang Cengkeh Sortir (@{formatIDR(pricing.byproductStemPrice)}/kg)
+                    </span>
+                    <span className="font-medium">{formatIDR(pnl.revenue.stemByproductSales)}</span>
+                  </div>
+                  {customCoaAccounts
+                    .filter((c) => c.psak118Category === 'OPERATING' && c.category === 'REVENUE')
+                    .map((c) => (
+                      <div key={c.code} className="flex justify-between py-1 text-blue-700">
+                        <span>
+                          <span className="font-mono font-bold mr-1.5">[{c.code}]</span>
+                          {c.name}
+                        </span>
+                        <span className="font-semibold">{formatIDR(c.customAmount || 0)}</span>
+                      </div>
+                    ))}
+                  <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900 text-sm">
+                    <span>Total Pendapatan Operasional</span>
+                    <span className="text-emerald-600">{formatIDR(pnl.revenue.totalRevenue)}</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* 2. HPP (Cost of Goods Sold) */}
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-slate-800 mb-2">
-                2. HARGA POKOK PENJUALAN (HPP / COGS)
-              </h4>
-              <div className="space-y-2 pl-3 border-l-2 border-slate-400">
-                <div className="flex justify-between py-1 text-slate-700">
-                  <span>Biaya Bahan Baku Bunga Cengkeh Kering (@{formatIDR(pricing.rawClovePriceZanzibar)}/kg)</span>
-                  <span className="font-semibold text-slate-900">{formatIDR(pnl.cogs.directMaterialsCost)}</span>
-                </div>
-                <div className="flex justify-between py-1 text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <span>Upah Tenaga Kerja Langsung Operator Mesin (Direct Labor)</span>
-                    <span className="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
-                      DARI HRIS
+              {/* 2. Beban Pokok Penjualan (COGS) */}
+              <div>
+                <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-slate-800 mb-2">
+                  2. (-) Beban Pokok Penjualan (Cost of Sales / HPP)
+                </h4>
+                <div className="space-y-2 pl-3 border-l-2 border-slate-400">
+                  <div className="flex justify-between py-1 text-slate-700">
+                    <span>
+                      <span className="font-mono font-bold text-slate-500 mr-1.5">[5101]</span>
+                      Biaya Bahan Baku Bunga Cengkeh Kering (@{formatIDR(pricing.rawClovePriceZanzibar)}/kg)
                     </span>
-                  </span>
-                  <span className="font-semibold text-slate-900">{formatIDR(pnl.cogs.directLaborCost)}</span>
-                </div>
-                <div className="pl-4 py-1 space-y-1.5 text-slate-500 border-l border-slate-200 text-[11px]">
-                  <div className="flex justify-between">
-                    <span>- Biaya Listrik 3-Phase Mesin (@{formatIDR(pricing.electricityPerKg)}/kg)</span>
-                    <span>{formatIDR(pnl.cogs.factoryOverhead.powerElectricity)}</span>
+                    <span className="font-semibold text-slate-900">{formatIDR(pnl.cogs.directMaterialsCost)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>- Konsumsi Pengasahan &amp; Pisau (@{formatIDR(pricing.bladeWearPerKg)}/kg)</span>
-                    <span>{formatIDR(pnl.cogs.factoryOverhead.bladeMaintenance)}</span>
-                  </div>
-                  <div className="flex justify-between text-indigo-700 font-medium">
-                    <span className="flex items-center gap-1">
-                      <span>- Pemakaian Suku Cadang Mesin Terpasang (Gudang Part)</span>
-                      <span className="bg-indigo-50 text-indigo-700 text-[9px] px-1.5 py-0.2 rounded font-bold">
-                        DARI SPAREPART
+                  <div className="flex justify-between py-1 text-slate-700">
+                    <span className="flex items-center gap-1.5">
+                      <span>
+                        <span className="font-mono font-bold text-slate-500 mr-1.5">[5102]</span>
+                        Upah Tenaga Kerja Langsung Operator Mesin (Direct Labor)
+                      </span>
+                      <span className="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
+                        DARI HRIS
                       </span>
                     </span>
-                    <span className="font-semibold text-indigo-900">
-                      {formatIDR(pnl.cogs.factoryOverhead.sparePartsMaintenance)}
+                    <span className="font-semibold text-slate-900">{formatIDR(pnl.cogs.directLaborCost)}</span>
+                  </div>
+                  <div className="pl-4 py-1 space-y-1.5 text-slate-500 border-l border-slate-200 text-[11px]">
+                    <div className="flex justify-between">
+                      <span><strong className="font-mono">[5103]</strong> Biaya Listrik 3-Phase Mesin (@{formatIDR(pricing.electricityPerKg)}/kg)</span>
+                      <span>{formatIDR(pnl.cogs.factoryOverhead.powerElectricity)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span><strong className="font-mono">[5104]</strong> Konsumsi Pengasahan &amp; Pisau (@{formatIDR(pricing.bladeWearPerKg)}/kg)</span>
+                      <span>{formatIDR(pnl.cogs.factoryOverhead.bladeMaintenance)}</span>
+                    </div>
+                    <div className="flex justify-between text-indigo-700 font-medium">
+                      <span className="flex items-center gap-1">
+                        <span><strong className="font-mono">[5107]</strong> Pemakaian Suku Cadang Mesin Terpasang (Gudang Part)</span>
+                        <span className="bg-indigo-50 text-indigo-700 text-[9px] px-1.5 py-0.2 rounded font-bold">
+                          DARI SPAREPART
+                        </span>
+                      </span>
+                      <span className="font-semibold text-indigo-900">
+                        {formatIDR(pnl.cogs.factoryOverhead.sparePartsMaintenance)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span><strong className="font-mono">[5105]</strong> Kemasan Sak Goni 50kg (@{formatIDR(pricing.packagingPricePerBag)}/sak)</span>
+                      <span>{formatIDR(pnl.cogs.factoryOverhead.packagingSupplies)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span><strong className="font-mono">[5106]</strong> Beban Penyusutan Mesin Perajang &amp; Filter Siklon</span>
+                      <span>{formatIDR(pnl.cogs.factoryOverhead.depreciationMachines)}</span>
+                    </div>
+                  </div>
+                  <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900 text-sm">
+                    <span>Total Beban Pokok Penjualan (HPP)</span>
+                    <span className="text-slate-800">({formatIDR(pnl.cogs.totalCOGS)})</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Laba Kotor */}
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center text-sm font-bold">
+                <span className="text-emerald-900">LABA KOTOR (GROSS PROFIT)</span>
+                <div className="text-right">
+                  <span className="text-emerald-700 text-base">{formatIDR(pnl.grossProfit)}</span>
+                  <span className="text-xs text-emerald-800 font-normal ml-2">
+                    (Margin: {pnl.grossMarginPercent}%)
+                  </span>
+                </div>
+              </div>
+
+              {/* 3. Beban Usaha (Selling & G&A) */}
+              <div>
+                <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-slate-800 mb-2">
+                  3. (-) Beban Penjualan, Umum &amp; Administrasi Operasional
+                </h4>
+                <div className="space-y-2 pl-3 border-l-2 border-amber-400">
+                  <div className="flex justify-between py-1 text-slate-700">
+                    <span className="flex items-center gap-1.5">
+                      <span>
+                        <span className="font-mono font-bold text-slate-500 mr-1.5">[6101]</span>
+                        Beban Penjualan, Ekspedisi &amp; Pengiriman Truk Armada
+                      </span>
+                      <span className="bg-blue-50 text-blue-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
+                        DARI LOGISTIK
+                      </span>
                     </span>
+                    <span className="font-semibold">({formatIDR(pnl.operatingExpenses.deliveryAndLogistics)})</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>- Kemasan Sak Goni 50kg (@{formatIDR(pricing.packagingPricePerBag)}/sak)</span>
-                    <span>{formatIDR(pnl.cogs.factoryOverhead.packagingSupplies)}</span>
+                  <div className="flex justify-between py-1 text-slate-700">
+                    <span className="flex items-center gap-1.5">
+                      <span>
+                        <span className="font-mono font-bold text-slate-500 mr-1.5">[6102]</span>
+                        Beban Gaji Manajemen, Staff HR, Keuangan &amp; QC Analyst
+                      </span>
+                      <span className="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
+                        DARI HRIS
+                      </span>
+                    </span>
+                    <span className="font-semibold">({formatIDR(pnl.operatingExpenses.administrativeSalaries)})</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span>- Beban Penyusutan Mesin Perajang &amp; Filter Siklon</span>
-                    <span>{formatIDR(pnl.cogs.factoryOverhead.depreciationMachines)}</span>
+                  <div className="flex justify-between py-1 text-slate-600">
+                    <span>
+                      <span className="font-mono font-bold text-slate-500 mr-1.5">[6103]</span>
+                      Beban Umum, Administrasi Kantor &amp; Pemeliharaan
+                    </span>
+                    <span>({formatIDR(pnl.operatingExpenses.officeAndGeneralSupplies)})</span>
+                  </div>
+                  {customCoaAccounts
+                    .filter((c) => c.psak118Category === 'OPERATING' && (c.category === 'EXPENSE' || c.category === 'COGS'))
+                    .map((c) => (
+                      <div key={c.code} className="flex justify-between py-1 text-blue-700">
+                        <span>
+                          <span className="font-mono font-bold mr-1.5">[{c.code}]</span>
+                          {c.name}
+                        </span>
+                        <span className="font-semibold">({formatIDR(c.customAmount || 0)})</span>
+                      </div>
+                    ))}
+                  <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900">
+                    <span>Total Beban Usaha Operasional</span>
+                    <span>({formatIDR(pnl.operatingExpenses.totalOpex)})</span>
                   </div>
                 </div>
-                <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900 text-sm">
-                  <span>Total Harga Pokok Penjualan (HPP)</span>
-                  <span className="text-slate-800">({formatIDR(pnl.cogs.totalCOGS)})</span>
+              </div>
+
+              {/* SUBTOTAL WAJIB 1 PSAK 118 */}
+              <div className="p-3.5 rounded-xl bg-slate-900 text-white flex justify-between items-center text-sm font-bold shadow-xs">
+                <div>
+                  <span>= LABA / RUGI OPERASI (OPERATING PROFIT)</span>
+                  <span className="block text-[10px] font-normal text-emerald-300">
+                    Subtotal Wajib 1 PSAK 118 / IFRS 18
+                  </span>
                 </div>
+                <span className="text-base text-emerald-400">{formatIDR(pnl.operatingIncome)}</span>
               </div>
             </div>
 
-            {/* 3. Laba Kotor */}
-            <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center text-sm font-bold">
-              <span className="text-emerald-900">LABA KOTOR (GROSS PROFIT)</span>
-              <div className="text-right">
-                <span className="text-emerald-700 text-base">{formatIDR(pnl.grossProfit)}</span>
-                <span className="text-xs text-emerald-800 font-normal ml-2">
-                  (Margin: {pnl.grossMarginPercent}%)
-                </span>
+            {/* B. INVESTING CATEGORY */}
+            <div className="space-y-2.5 pt-2">
+              <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 font-extrabold text-blue-900 text-[11px] uppercase tracking-wider">
+                B. INVESTING CATEGORY (KATEGORI INVESTASI)
               </div>
-            </div>
-
-            {/* 4. Beban Operasional (OPEX) */}
-            <div>
-              <h4 className="font-bold text-slate-900 uppercase tracking-wider text-[11px] text-slate-800 mb-2">
-                3. BEBAN USAHA &amp; OPERASIONAL (OPEX)
-              </h4>
-              <div className="space-y-2 pl-3 border-l-2 border-amber-400">
+              <div className="space-y-1.5 pl-3 border-l-2 border-blue-400">
                 <div className="flex justify-between py-1 text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <span>Beban Ekspedisi &amp; Pengiriman Truk Armada (BBM, Supir, Tol)</span>
-                    <span className="bg-blue-50 text-blue-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
-                      DARI LOGISTIK
-                    </span>
+                  <span>
+                    <span className="font-mono font-bold text-slate-500 mr-1.5">[4201]</span>
+                    Pendapatan Bunga Deposito &amp; Jasa Giro
                   </span>
-                  <span className="font-semibold">{formatIDR(pnl.operatingExpenses.deliveryAndLogistics)}</span>
-                </div>
-                <div className="flex justify-between py-1 text-slate-700">
-                  <span className="flex items-center gap-1.5">
-                    <span>Gaji Manajemen, Staff HR, Keuangan &amp; QC Analyst</span>
-                    <span className="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
-                      DARI HRIS
-                    </span>
-                  </span>
-                  <span className="font-semibold">{formatIDR(pnl.operatingExpenses.administrativeSalaries)}</span>
+                  <span className="font-semibold">{formatIDR(pnl.investingCategory.depositInterestIncome)}</span>
                 </div>
                 <div className="flex justify-between py-1 text-slate-600">
-                  <span>Beban Operasional Kantor, Perijinan &amp; Pemeliharaan Umum</span>
-                  <span>{formatIDR(pnl.operatingExpenses.officeAndGeneralSupplies)}</span>
+                  <span>
+                    <span className="font-mono font-bold text-slate-500 mr-1.5">[4202]</span>
+                    Keuntungan / Kerugian Pelepasan Investasi
+                  </span>
+                  <span>{formatIDR(pnl.investingCategory.investmentGainLoss)}</span>
                 </div>
-                <div className="flex justify-between py-2 border-t border-slate-200 font-bold text-slate-900">
-                  <span>Total Beban Operasional</span>
-                  <span>({formatIDR(pnl.operatingExpenses.totalOpex)})</span>
+                {customCoaAccounts
+                  .filter((c) => c.psak118Category === 'INVESTING')
+                  .map((c) => (
+                    <div key={c.code} className="flex justify-between py-1 text-blue-700">
+                      <span><span className="font-mono font-bold mr-1.5">[{c.code}]</span>{c.name}</span>
+                      <span className="font-semibold">{formatIDR(c.customAmount || 0)}</span>
+                    </div>
+                  ))}
+                <div className="flex justify-between py-1.5 border-t border-slate-200 font-bold text-slate-900">
+                  <span>Hasil Kategori Investasi</span>
+                  <span className="text-blue-700">{formatIDR(pnl.investingCategory.totalInvesting)}</span>
+                </div>
+              </div>
+
+              {/* SUBTOTAL WAJIB 2 PSAK 118 */}
+              <div className="p-3.5 rounded-xl bg-blue-950 text-white flex justify-between items-center text-sm font-bold shadow-xs">
+                <div>
+                  <span>= LABA / RUGI SEBELUM PENDANAAN DAN PAJAK PENGHASILAN</span>
+                  <span className="block text-[10px] font-normal text-blue-300">
+                    Subtotal Wajib 2 PSAK 118 (Operating Profit + Hasil Kategori Investasi)
+                  </span>
+                </div>
+                <span className="text-base text-blue-300">{formatIDR(pnl.profitBeforeFinancingAndTax)}</span>
+              </div>
+            </div>
+
+            {/* C. FINANCING CATEGORY */}
+            <div className="space-y-2.5 pt-2">
+              <div className="px-3 py-1.5 rounded-lg bg-purple-50 border border-purple-200 font-extrabold text-purple-900 text-[11px] uppercase tracking-wider">
+                C. FINANCING CATEGORY (KATEGORI PENDANAAN)
+              </div>
+              <div className="space-y-1.5 pl-3 border-l-2 border-purple-400">
+                <div className="flex justify-between py-1 text-slate-700">
+                  <span>
+                    <span className="font-mono font-bold text-slate-500 mr-1.5">[7101]</span>
+                    (-) Beban Bunga Pinjaman Bank &amp; Kredit Modal Kerja
+                  </span>
+                  <span className="font-semibold text-rose-700">({formatIDR(pnl.financingCategory.bankLoanInterestExpense)})</span>
+                </div>
+                <div className="flex justify-between py-1 text-slate-700">
+                  <span>
+                    <span className="font-mono font-bold text-slate-500 mr-1.5">[7102]</span>
+                    (-) Beban Bunga Liabilitas Sewa (Leasing Armada)
+                  </span>
+                  <span className="font-semibold text-rose-700">({formatIDR(pnl.financingCategory.leaseLiabilityInterestExpense)})</span>
+                </div>
+                {customCoaAccounts
+                  .filter((c) => c.psak118Category === 'FINANCING')
+                  .map((c) => (
+                    <div key={c.code} className="flex justify-between py-1 text-purple-700">
+                      <span><span className="font-mono font-bold mr-1.5">[{c.code}]</span>{c.name}</span>
+                      <span className="font-semibold">({formatIDR(c.customAmount || 0)})</span>
+                    </div>
+                  ))}
+                <div className="flex justify-between py-1.5 border-t border-slate-200 font-bold text-slate-900">
+                  <span>Hasil Kategori Pendanaan</span>
+                  <span className="text-rose-700">{formatIDR(pnl.financingCategory.totalFinancing)}</span>
                 </div>
               </div>
             </div>
 
-            {/* 5. EBITDA, Pajak & Laba Bersih */}
+            {/* D & E. INCOME TAX & DISCONTINUED OPERATIONS */}
             <div className="space-y-2 pt-2 border-t border-slate-200">
+              <div className="flex justify-between py-1 font-bold text-slate-800">
+                <span>= Laba / Rugi Sebelum Pajak Penghasilan</span>
+                <span>{formatIDR(pnl.profitBeforeIncomeTax)}</span>
+              </div>
+              <div className="flex justify-between py-1 text-slate-600">
+                <span>
+                  <span className="font-mono font-bold text-slate-500 mr-1.5">[8101]</span>
+                  D. Kategori Pajak Penghasilan: Beban PPh Badan Kini (22%)
+                </span>
+                <span className="text-rose-700">({formatIDR(pnl.taxExpense)})</span>
+              </div>
               <div className="flex justify-between py-1 font-semibold text-slate-800">
-                <span>Laba Operasional (EBITDA)</span>
-                <span>{formatIDR(pnl.operatingIncome)}</span>
+                <span>= Laba / Rugi dari Operasi Berlanjut</span>
+                <span>{formatIDR(pnl.profitFromContinuingOperations)}</span>
               </div>
               <div className="flex justify-between py-1 text-slate-500">
-                <span>Estimasi Beban Pajak Penghasilan Badan (PPh Badan 22%)</span>
-                <span>({formatIDR(pnl.taxExpense)})</span>
+                <span>
+                  <span className="font-mono font-bold text-slate-400 mr-1.5">[9101]</span>
+                  E. Operasi yang Dihentikan (Discontinued Operations)
+                </span>
+                <span>{formatIDR(pnl.discontinuedOperations)}</span>
               </div>
+
               <div className="p-4 rounded-xl bg-slate-900 text-white flex justify-between items-center text-base font-bold shadow-sm">
                 <div>
-                  <span>LABA BERSIH TAHUN BERJALAN (NET INCOME)</span>
+                  <span>= LABA / RUGI BERSIH TAHUN BERJALAN (NET INCOME)</span>
                   <span className="block text-xs font-normal text-emerald-400 mt-0.5">
                     Net Profit Margin: {pnl.netMarginPercent}%
                   </span>
                 </div>
                 <span className="text-xl text-emerald-400">{formatIDR(pnl.netIncome)}</span>
               </div>
+            </div>
+
+            {/* PENGUNGKAPAN UKTM / MPM (CALK PSAK 118) */}
+            <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <h5 className="font-bold text-amber-950 text-xs">
+                  Pengungkapan UKTM / MPM dalam CALK: Rekonsiliasi Operating Profit ke EBITDA (PSAK 118)
+                </h5>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                  CALK · MPM
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px] pt-1">
+                <div className="bg-white p-2.5 rounded-xl border border-amber-200/70">
+                  <span className="text-slate-500 block">Operating Profit (Wajib PSAK 118)</span>
+                  <strong className="text-slate-900 text-xs">{formatIDR(pnl.operatingIncome)}</strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-amber-200/70">
+                  <span className="text-slate-500 block">(+) Penyusutan Mesin [5106]</span>
+                  <strong className="text-slate-900 text-xs">{formatIDR(pnl.cogs.factoryOverhead.depreciationMachines)}</strong>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-amber-200/70">
+                  <span className="text-amber-700 font-semibold block">= EBITDA (UKTM Manajemen)</span>
+                  <strong className="text-amber-900 text-xs">{formatIDR(pnl.ebitdaUktm)}</strong>
+                </div>
+              </div>
+              <p className="text-[10px] text-amber-900/80 leading-relaxed">
+                Sesuai PSAK 118 (adopsi IFRS 18, efektif 1 Januari 2027), EBITDA disajikan sebagai Ukuran Kinerja Tetapan Manajemen (UKTM) yang direkonsiliasi terhadap subtotal wajib Operating Profit dan tidak menggantikannya di Laporan Laba Rugi. Acuan: DSAK IAI (PSAK 118) &amp; IFRS Foundation (IFRS 18).
+              </p>
             </div>
           </div>
         </div>
@@ -688,38 +954,38 @@ export default function FinancialModule({
                 </h5>
                 <div className="space-y-2 pl-3 border-l-2 border-emerald-500">
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-600">Kas &amp; Giro Operasional Bank</span>
+                    <span className="text-slate-600"><strong className="font-mono text-slate-500 mr-1">[1001]</strong>Kas &amp; Giro Operasional Bank</span>
                     <span className="font-semibold text-slate-800">
                       {formatIDR(balanceSheet.assets.currentAssets.cashAndBank)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-600">Piutang Usaha Pabrik Rokok Kretek</span>
+                    <span className="text-slate-600"><strong className="font-mono text-slate-500 mr-1">[1100]</strong>Piutang Usaha Pabrik Rokok Kretek</span>
                     <span className="font-semibold text-slate-800">
                       {formatIDR(balanceSheet.assets.currentAssets.accountsReceivable)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-600">Persediaan Bahan Baku Bunga Cengkeh</span>
+                    <span className="text-slate-600"><strong className="font-mono text-slate-500 mr-1">[1201]</strong>Persediaan Bahan Baku Bunga Cengkeh</span>
                     <span className="font-semibold text-slate-800">
                       {formatIDR(balanceSheet.assets.currentAssets.rawMaterialInventory)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-600">Persediaan Barang Jadi Cengkeh Rajang (FG)</span>
+                    <span className="text-slate-600"><strong className="font-mono text-slate-500 mr-1">[1202]</strong>Persediaan Barang Jadi Cengkeh Rajang (FG)</span>
                     <span className="font-semibold text-slate-800">
                       {formatIDR(balanceSheet.assets.currentAssets.finishedGoodsInventory)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-600">Persediaan Hasil Samping (Debu &amp; Gagang)</span>
+                    <span className="text-slate-600"><strong className="font-mono text-slate-500 mr-1">[1203]</strong>Persediaan Hasil Samping (Debu &amp; Gagang)</span>
                     <span className="font-semibold text-slate-800">
                       {formatIDR(balanceSheet.assets.currentAssets.byproductInventory)}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 text-indigo-700 font-medium">
                     <span className="flex items-center gap-1.5">
-                      <span>Persediaan Suku Cadang &amp; Komponen Mesin</span>
+                      <span><strong className="font-mono text-indigo-500 mr-1">[1204]</strong>Persediaan Suku Cadang &amp; Komponen Mesin</span>
                       <span className="bg-indigo-50 text-indigo-700 text-[10px] px-1.5 py-0.2 rounded font-bold">
                         GUDANG PART
                       </span>
@@ -1214,9 +1480,236 @@ export default function FinancialModule({
         </div>
       )}
 
-      {/* SUB-TAB 6: CORPORATE HEALTH CHECK & LAPORAN DIREKSI */}
+      {/* SUB-TAB 6: MASTER COA & PEMETAAN PSAK 118 */}
+      {activeSubTab === 'coa' && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Master Kode Akun (Chart of Accounts / COA) &amp; Pemetaan PSAK 118 (2027)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Kelola kode COA dan pemetaan 5 kategori PSAK 118 / IFRS 18 (Operasi, Investasi, Pendanaan, Pajak Penghasilan, Operasi Dihentikan).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={coaFilterPsak}
+                onChange={(e) => setCoaFilterPsak(e.target.value)}
+                className="py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 bg-white"
+              >
+                <option value="ALL">Semua Kategori PSAK 118</option>
+                <option value="OPERATING">1. Operating (Operasi)</option>
+                <option value="INVESTING">2. Investing (Investasi)</option>
+                <option value="FINANCING">3. Financing (Pendanaan)</option>
+                <option value="INCOME_TAX">4. Income Tax (Pajak)</option>
+                <option value="DISCONTINUED">5. Discontinued Ops</option>
+                <option value="BALANCE_SHEET">Neraca (Posisi Keuangan)</option>
+              </select>
+              <button
+                onClick={() => setIsAddCoaOpen(true)}
+                className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition shadow-xs"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah COA Baru</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                <tr>
+                  <th className="p-3">Kode COA</th>
+                  <th className="p-3">Nama Akun</th>
+                  <th className="p-3">Tipe Akun</th>
+                  <th className="p-3 text-center">Saldo Normal</th>
+                  <th className="p-3">Kategori PSAK 118</th>
+                  <th className="p-3">Penyajian</th>
+                  <th className="p-3 text-right">Nominal Tambahan</th>
+                  <th className="p-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {coaAccounts
+                  .filter((c) => coaFilterPsak === 'ALL' || c.psak118Category === coaFilterPsak)
+                  .map((coa) => (
+                    <tr key={coa.code} className="hover:bg-slate-50/70">
+                      <td className="p-3 font-mono font-bold text-blue-700">{coa.code}</td>
+                      <td className="p-3 font-semibold text-slate-900">
+                        {coa.name}
+                        {coa.isCustom && (
+                          <span className="ml-2 text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                            BARU
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-slate-600">{coa.category}</td>
+                      <td className="p-3 text-center font-mono font-semibold text-slate-700">
+                        {coa.normalBalance}
+                      </td>
+                      <td className="p-3">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                          {coa.psak118Category || 'OPERATING'}
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-600">{coa.psak118Presentation || '-'}</td>
+                      <td className="p-3 text-right font-mono font-semibold text-slate-800">
+                        {coa.customAmount ? formatIDR(coa.customAmount) : '-'}
+                      </td>
+                      <td className="p-3 text-center">
+                        {coa.isCustom ? (
+                          <button
+                            onClick={() => handleDeleteCustomCoa(coa.code)}
+                            title="Hapus COA Baru"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Standar</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 7: CORPORATE HEALTH CHECK & LAPORAN DIREKSI */}
       {activeSubTab === 'healthcheck' && (
         <CorporateHealthCheckView healthCheck={healthCheck} />
+      )}
+
+      {/* MODAL TAMBAH COA BARU */}
+      {isAddCoaOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Tambah Kode COA Baru (Standar PSAK 118)
+              </h3>
+              <button onClick={() => setIsAddCoaOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddCoaSubmit} className="space-y-3 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Kode COA *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="mis. 6104"
+                    value={newCoaCode}
+                    onChange={(e) => setNewCoaCode(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="font-semibold text-slate-700 block mb-1">Nama Akun *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="mis. Beban Pemasaran & Promosi Ekspor"
+                    value={newCoaName}
+                    onChange={(e) => setNewCoaName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Tipe Akun</label>
+                  <select
+                    value={newCoaCategory}
+                    onChange={(e) => {
+                      const cat = e.target.value as ChartOfAccount['category'];
+                      setNewCoaCategory(cat);
+                      setNewCoaNormalBalance(
+                        cat === 'LIABILITY' || cat === 'EQUITY' || cat === 'REVENUE' ? 'CREDIT' : 'DEBIT'
+                      );
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="REVENUE">REVENUE (Pendapatan)</option>
+                    <option value="COGS">COGS (HPP)</option>
+                    <option value="EXPENSE">EXPENSE (Beban)</option>
+                    <option value="ASSET">ASSET (Aktiva)</option>
+                    <option value="LIABILITY">LIABILITY (Kewajiban)</option>
+                    <option value="EQUITY">EQUITY (Ekuitas)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Saldo Normal</label>
+                  <select
+                    value={newCoaNormalBalance}
+                    onChange={(e) => setNewCoaNormalBalance(e.target.value as ChartOfAccount['normalBalance'])}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  >
+                    <option value="DEBIT">DEBIT</option>
+                    <option value="CREDIT">CREDIT</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Kategori PSAK 118</label>
+                  <select
+                    value={newCoaPsak118}
+                    onChange={(e) => setNewCoaPsak118(e.target.value as Psak118Category)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-blue-700"
+                  >
+                    <option value="OPERATING">OPERATING (Operasi)</option>
+                    <option value="INVESTING">INVESTING (Investasi)</option>
+                    <option value="FINANCING">FINANCING (Pendanaan)</option>
+                    <option value="INCOME_TAX">INCOME_TAX (Pajak Penghasilan)</option>
+                    <option value="DISCONTINUED">DISCONTINUED (Operasi Dihentikan)</option>
+                    <option value="BALANCE_SHEET">BALANCE_SHEET (Neraca)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Penyajian (Presentation)</label>
+                  <input
+                    type="text"
+                    value={newCoaPresentation}
+                    onChange={(e) => setNewCoaPresentation(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  Nilai Periode Berjalan (Rp) — Opsional (Otomatis masuk ke Laporan PSAK 118)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newCoaAmount}
+                  onChange={(e) => setNewCoaAmount(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddCoaOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                >
+                  Simpan COA Baru
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -12,34 +12,40 @@ import { DEFAULT_PRICING_CONFIG } from './initial-data';
 import { SparePart, SparePartStockMutation } from './sparepart-types';
 
 export const FACTORY_COA: ChartOfAccount[] = [
-  { code: '1001', name: 'Kas & Rekening Operasional Bank', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1100', name: 'Piutang Usaha Klien Rokok Kretek', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1201', name: 'Persediaan Bahan Baku Bunga Cengkeh', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1202', name: 'Persediaan Cengkeh Rajang Jadi (FG)', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1203', name: 'Persediaan Hasil Samping (Debu & Gagang)', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1204', name: 'Persediaan Suku Cadang & Komponen Mesin', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1501', name: 'Mesin Perajang Rotary & Sistem Siklon', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1502', name: 'Armada Truk Ekspedisi Pendingin', category: 'ASSET', normalBalance: 'DEBIT' },
-  { code: '1599', name: 'Akumulasi Penyusutan Aset Tetap', category: 'ASSET', normalBalance: 'CREDIT' },
-  { code: '2101', name: 'Hutang Usaha Petani & Pengepul Cengkeh', category: 'LIABILITY', normalBalance: 'CREDIT' },
-  { code: '2102', name: 'Hutang Gaji & Lembur Karyawan (HRIS)', category: 'LIABILITY', normalBalance: 'CREDIT' },
-  { code: '2103', name: 'Hutang Pajak PPh & PPN', category: 'LIABILITY', normalBalance: 'CREDIT' },
-  { code: '2104', name: 'Hutang Usaha Supplier Suku Cadang & Teknik', category: 'LIABILITY', normalBalance: 'CREDIT' },
-  { code: '3001', name: 'Modal Disetor Pemegang Saham', category: 'EQUITY', normalBalance: 'CREDIT' },
-  { code: '3101', name: 'Laba Ditahan (Retained Earnings)', category: 'EQUITY', normalBalance: 'CREDIT' },
-  { code: '4101', name: 'Pendapatan Penjualan Cengkeh Rajang Prima', category: 'REVENUE', normalBalance: 'CREDIT' },
-  { code: '4102', name: 'Pendapatan Penjualan Debu Siklon (Dupa)', category: 'REVENUE', normalBalance: 'CREDIT' },
-  { code: '4103', name: 'Pendapatan Penjualan Gagang Sortir (Atsiri)', category: 'REVENUE', normalBalance: 'CREDIT' },
-  { code: '5101', name: 'Beban Pokok: Pemakaian Bahan Baku Cengkeh', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5102', name: 'Beban Pokok: Upah Tenaga Kerja Langsung (HRIS)', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5103', name: 'Beban Pokok: Listrik & Daya Mesin Perajang', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5104', name: 'Beban Pokok: Asah & Penggantian Pisau', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5105', name: 'Beban Pokok: Kemasan Sak Goni & Plastik', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5106', name: 'Beban Pokok: Penyusutan Mesin Pabrik', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '5107', name: 'Beban Pokok: Pemakaian Suku Cadang & Perawatan Mesin', category: 'COGS', normalBalance: 'DEBIT' },
-  { code: '6101', name: 'Beban Logistik, Bahan Bakar Truk & Tol', category: 'EXPENSE', normalBalance: 'DEBIT' },
-  { code: '6102', name: 'Beban Gaji Manajemen & Administrasi (HRIS)', category: 'EXPENSE', normalBalance: 'DEBIT' },
-  { code: '6103', name: 'Beban Operasional Kantor & Pemeliharaan', category: 'EXPENSE', normalBalance: 'DEBIT' },
+  { code: '1001', name: 'Kas & Rekening Operasional Bank', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Cash' },
+  { code: '1100', name: 'Piutang Usaha Klien Rokok Kretek', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Trade Receivables' },
+  { code: '1201', name: 'Persediaan Bahan Baku Bunga Cengkeh', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Inventories' },
+  { code: '1202', name: 'Persediaan Cengkeh Rajang Jadi (FG)', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Inventories' },
+  { code: '1203', name: 'Persediaan Hasil Samping (Debu & Gagang)', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Inventories' },
+  { code: '1204', name: 'Persediaan Suku Cadang & Komponen Mesin', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Assets - Spareparts' },
+  { code: '1501', name: 'Mesin Perajang Rotary & Sistem Siklon', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Non-Current Assets - PPE' },
+  { code: '1502', name: 'Armada Truk Ekspedisi Pendingin', category: 'ASSET', normalBalance: 'DEBIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Non-Current Assets - PPE' },
+  { code: '1599', name: 'Akumulasi Penyusutan Aset Tetap', category: 'ASSET', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Non-Current Assets - Acc. Depr.' },
+  { code: '2101', name: 'Hutang Usaha Petani & Pengepul Cengkeh', category: 'LIABILITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Liabilities - Trade Payables' },
+  { code: '2102', name: 'Hutang Gaji & Lembur Karyawan (HRIS)', category: 'LIABILITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Liabilities - Accrued Payroll' },
+  { code: '2103', name: 'Hutang Pajak Badan & Kewajiban Pajak', category: 'LIABILITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Liabilities - Tax Payable' },
+  { code: '2104', name: 'Hutang Usaha Supplier Suku Cadang & Teknik', category: 'LIABILITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Current Liabilities - Trade Payables' },
+  { code: '3001', name: 'Modal Disetor Pemegang Saham', category: 'EQUITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Equity - Share Capital' },
+  { code: '3101', name: 'Laba Ditahan (Retained Earnings)', category: 'EQUITY', normalBalance: 'CREDIT', psak118Category: 'BALANCE_SHEET', psak118Presentation: 'Equity - Retained Earnings' },
+  { code: '4101', name: 'Pendapatan Penjualan Cengkeh Rajang Prima', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'OPERATING', psak118Presentation: 'Revenue' },
+  { code: '4102', name: 'Pendapatan Penjualan Debu Siklon (Dupa)', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'OPERATING', psak118Presentation: 'Revenue (Byproduct)' },
+  { code: '4103', name: 'Pendapatan Penjualan Gagang Sortir (Atsiri)', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'OPERATING', psak118Presentation: 'Revenue (Byproduct)' },
+  { code: '5101', name: 'Beban Pokok: Pemakaian Bahan Baku Cengkeh', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Cost of Sales' },
+  { code: '5102', name: 'Beban Pokok: Upah Tenaga Kerja Langsung (HRIS)', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Cost of Sales / Employee Expenses' },
+  { code: '5103', name: 'Beban Pokok: Listrik & Daya Mesin Perajang', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Factory Overhead' },
+  { code: '5104', name: 'Beban Pokok: Asah & Penggantian Pisau', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Factory Overhead' },
+  { code: '5105', name: 'Beban Pokok: Kemasan Sak Goni & Plastik', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Factory Overhead' },
+  { code: '5106', name: 'Beban Pokok: Penyusutan Mesin Pabrik', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Depreciation' },
+  { code: '5107', name: 'Beban Pokok: Pemakaian Suku Cadang & Perawatan Mesin', category: 'COGS', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Maintenance Overhead' },
+  { code: '6101', name: 'Beban Logistik, Bahan Bakar Truk & Tol', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Selling & Distribution Expenses' },
+  { code: '6102', name: 'Beban Gaji Manajemen & Administrasi (HRIS)', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'General & Admin Expenses' },
+  { code: '6103', name: 'Beban Operasional Kantor & Pemeliharaan', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'OPERATING', psak118Presentation: 'Other Operating Expenses' },
+  { code: '4201', name: 'Pendapatan Bunga Deposito & Jasa Giro', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'INVESTING', psak118Presentation: 'Investment Income' },
+  { code: '4202', name: 'Keuntungan / Kerugian Pelepasan Investasi', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'INVESTING', psak118Presentation: 'Gain on Investment' },
+  { code: '7101', name: 'Beban Bunga Pinjaman Bank & Kredit Modal', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'FINANCING', psak118Presentation: 'Finance Expenses' },
+  { code: '7102', name: 'Beban Bunga Liabilitas Sewa (Leasing)', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'FINANCING', psak118Presentation: 'Finance Expenses' },
+  { code: '8101', name: 'Beban Pajak Penghasilan Badan Kini (PPh 22%)', category: 'EXPENSE', normalBalance: 'DEBIT', psak118Category: 'INCOME_TAX', psak118Presentation: 'Income Tax Expenses' },
+  { code: '9101', name: 'Laba / Rugi Operasi yang Dihentikan', category: 'REVENUE', normalBalance: 'CREDIT', psak118Category: 'DISCONTINUED', psak118Presentation: 'Discontinued Operations' },
 ];
 
 export function generateFinancialStatements(
@@ -51,7 +57,8 @@ export function generateFinancialStatements(
   pricing: PricingConfig = DEFAULT_PRICING_CONFIG,
   purchaseOrders: PurchaseOrder[] = [],
   spareParts: SparePart[] = [],
-  sparePartMutations: SparePartStockMutation[] = []
+  sparePartMutations: SparePartStockMutation[] = [],
+  customCoaAccounts: ChartOfAccount[] = []
 ): {
   pnl: ProfitAndLossStatement;
   balanceSheet: BalanceSheetStatement;
@@ -109,24 +116,72 @@ export function generateFinancialStatements(
   const grossProfit = totalRevenue - totalCOGS;
   const grossMarginPercent = totalRevenue > 0 ? Number(((grossProfit / totalRevenue) * 100).toFixed(2)) : 0;
 
-  // 3. OPERATING EXPENSES (OPEX)
+  // 3. OPERATING EXPENSES (OPEX) & PSAK 118 5-CATEGORY CLASSIFICATION
   const deliveryAndLogistics = shipments.length * 3750000;
   const administrativeSalaries = hrisPayroll.administrativeTotal + hrisPayroll.indirectLaborTotal;
   const officeAndGeneralSupplies = 8200000;
-  const totalOpex = deliveryAndLogistics + administrativeSalaries + officeAndGeneralSupplies;
 
-  const operatingIncome = grossProfit - totalOpex;
-  const taxExpense = operatingIncome > 0 ? Math.round(operatingIncome * 0.22) : 0;
-  const netIncome = operatingIncome - taxExpense;
+  // Agregasi akun COA tambahan (Custom COA) sesuai kategori PSAK 118
+  const sumCustomByPsak = (cat: string, signMode: 'CREDIT_POS' | 'DEBIT_NEG') =>
+    customCoaAccounts
+      .filter((c) => c.psak118Category === cat && (c.customAmount || 0) !== 0)
+      .reduce((sum, c) => {
+        const amt = c.customAmount || 0;
+        const isCredit = c.normalBalance === 'CREDIT';
+        if (signMode === 'CREDIT_POS') return sum + (isCredit ? amt : -amt);
+        return sum + (isCredit ? -amt : amt);
+      }, 0);
+
+  const customOperatingRev = customCoaAccounts
+    .filter((c) => c.psak118Category === 'OPERATING' && c.category === 'REVENUE')
+    .reduce((s, c) => s + (c.customAmount || 0), 0);
+  const customOperatingExp = customCoaAccounts
+    .filter((c) => c.psak118Category === 'OPERATING' && (c.category === 'EXPENSE' || c.category === 'COGS'))
+    .reduce((s, c) => s + (c.customAmount || 0), 0);
+
+  const totalOpex = deliveryAndLogistics + administrativeSalaries + officeAndGeneralSupplies + customOperatingExp;
+
+  // Subtotal Wajib 1 PSAK 118: Laba/Rugi Operasi (Operating Profit)
+  const operatingIncome = grossProfit + customOperatingRev - totalOpex;
+
+  // B. Investing Category (PSAK 118)
+  const depositInterestIncome = 4500000; // [4201] Pendapatan bunga deposito
+  const investmentGainLoss = 0; // [4202]
+  const otherInvestingNet = sumCustomByPsak('INVESTING', 'CREDIT_POS');
+  const totalInvesting = depositInterestIncome + investmentGainLoss + otherInvestingNet;
+
+  // Subtotal Wajib 2 PSAK 118: Laba/Rugi Sebelum Pendanaan dan Pajak Penghasilan
+  const profitBeforeFinancingAndTax = operatingIncome + totalInvesting;
+
+  // C. Financing Category (PSAK 118)
+  const bankLoanInterestExpense = 6250000; // [7101] Beban bunga pinjaman modal kerja
+  const leaseLiabilityInterestExpense = 1850000; // [7102] Beban bunga liabilitas sewa armada
+  const otherFinancingNet = sumCustomByPsak('FINANCING', 'CREDIT_POS');
+  const totalFinancing = -(bankLoanInterestExpense + leaseLiabilityInterestExpense) + otherFinancingNet;
+
+  const profitBeforeIncomeTax = profitBeforeFinancingAndTax + totalFinancing;
+
+  // D. Income Tax Category (PSAK 118)
+  const customTax = sumCustomByPsak('INCOME_TAX', 'DEBIT_NEG');
+  const taxExpense = (profitBeforeIncomeTax > 0 ? Math.round(profitBeforeIncomeTax * 0.22) : 0) + customTax;
+  const profitFromContinuingOperations = profitBeforeIncomeTax - taxExpense;
+
+  // E. Discontinued Operations (PSAK 118)
+  const discontinuedOperations = sumCustomByPsak('DISCONTINUED', 'CREDIT_POS');
+
+  const netIncome = profitFromContinuingOperations + discontinuedOperations;
   const netMarginPercent = totalRevenue > 0 ? Number(((netIncome / totalRevenue) * 100).toFixed(2)) : 0;
 
+  // UKTM / MPM (CALK PSAK 118): Rekonsiliasi Operating Profit ke EBITDA
+  const ebitdaUktm = operatingIncome + depreciationMachines;
+
   const pnl: ProfitAndLossStatement = {
-    period: 'November 2026 (Live Dynamic)',
+    period: 'PSAK 118 (2027) · Live Dynamic',
     revenue: {
       cloveCleanSales,
       dustByproductSales,
       stemByproductSales,
-      totalRevenue,
+      totalRevenue: totalRevenue + customOperatingRev,
     },
     cogs: {
       rawMaterialBeginning: 1850000000,
@@ -144,7 +199,7 @@ export function generateFinancialStatements(
       },
       totalCOGS,
     },
-    grossProfit,
+    grossProfit: grossProfit + customOperatingRev,
     grossMarginPercent,
     operatingExpenses: {
       deliveryAndLogistics,
@@ -153,7 +208,24 @@ export function generateFinancialStatements(
       totalOpex,
     },
     operatingIncome,
+    investingCategory: {
+      depositInterestIncome,
+      investmentGainLoss,
+      otherInvestingNet,
+      totalInvesting,
+    },
+    profitBeforeFinancingAndTax,
+    financingCategory: {
+      bankLoanInterestExpense,
+      leaseLiabilityInterestExpense,
+      otherFinancingNet,
+      totalFinancing,
+    },
+    profitBeforeIncomeTax,
     taxExpense,
+    profitFromContinuingOperations,
+    discontinuedOperations,
+    ebitdaUktm,
     netIncome,
     netMarginPercent,
   };
